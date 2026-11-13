@@ -1,0 +1,85 @@
+# trade
+
+Usa o [TradingAgents](https://github.com/TauricResearch/TradingAgents) (v0.7.1, commit `9fa1196`)
+como "empresa" de análise e liga as decisões a uma conta **Alpaca paper**.
+O código não tem modo live.
+
+```
+watchlist ─► TradingAgents (analistas → debate bull/bear → trader → risco → portfolio manager)
+          ─► rating: Buy / Overweight / Hold / Underweight / Sell
+          ─► bridge/sizing.py (regras de risco fixas, em código)
+          ─► Alpaca paper (ordens a mercado, válidas no dia)
+```
+
+## Instalação
+
+```bash
+git clone https://github.com/TauricResearch/TradingAgents.git vendor/TradingAgents
+uv venv .venv --python 3.13
+uv pip install --python .venv -e vendor/TradingAgents alpaca-py pytest
+cp .env.example .env   # e preencher as chaves
+```
+
+## Uso
+
+```bash
+# 1. Testar a ligação à Alpaca e o sizing sem gastar LLM
+.venv/Scripts/python -m bridge.run --signals NVDA=Buy,AAPL=Hold
+
+# 2. Uma corrida barata dos agentes (1 ticker, 2 analistas), sem enviar ordens
+.venv/Scripts/python -m bridge.run --tickers NVDA --analysts market,news
+
+# 3. A watchlist completa, com envio das ordens para a conta paper
+.venv/Scripts/python -m bridge.run --execute
+```
+
+Cada corrida grava em `runs/<data>/`: `plan.json` (sinais e plano),
+`reports/<TICKER>/` (relatórios dos agentes, com HTML), `transcripts/<TICKER>.txt` (todas as mensagens dos agentes)
+e `executed.json` (ordens enviadas). O estado ao vivo fica em `runs/live.json`.
+Uma segunda corrida com `--execute` no mesmo dia é recusada se não passares `--force`.
+
+## Dashboard
+
+```bash
+.venv/Scripts/python -m bridge.dashboard     # abre http://127.0.0.1:8787
+```
+
+Deixa-o aberto num terminal e corre o `bridge.run` noutro. O dashboard mostra:
+
+- **Corrida ao vivo**: em que ticker está, a etapa de cada agente (analistas → bull vs bear → trader → risco + PM),
+  as ferramentas que chamam, as falas do debate e a decisão final, com atualização a cada 1,5 s.
+- **Resumo da conta**: equity, caixa, investido, P&L não realizado e retorno face ao SPY.
+- **Carteira vs SPY**: retorno acumulado dos últimos 3 meses, com tooltip e vista em tabela.
+- **Sinais por dia**: grelha ticker × dia. Clicar num sinal abre o relatório completo dos agentes.
+- **Posições** e **ordens** na Alpaca, e o **histórico de corridas** com os planos, as ordens enviadas e as transcrições.
+
+Só escuta em `127.0.0.1` e só lê dados: não envia ordens.
+
+## Regras (config.toml → `[risk]`)
+
+| Rating | Valor-alvo da posição |
+|---|---|
+| Buy | `max_position_pct` do equity (corta se estiver acima) |
+| Overweight | pelo menos `overweight_fraction` do máximo; nunca reduz |
+| Hold | mantém |
+| Underweight | fica com `underweight_keep` da posição |
+| Sell | fecha |
+| REVIEW / ERROR | sem ordem |
+
+Só long. As compras usam só o caixa acima de `cash_buffer_pct` (o dinheiro das vendas do dia não conta)
+e nunca passam `max_invested_pct` de exposição total.
+
+## Notas
+
+- Corre de preferência depois do fecho (≈ 21:30 em Lisboa). Os agentes veem o dia completo
+  e as ordens ficam em fila para a abertura seguinte.
+- Os ratings não são determinísticos: o mesmo ticker no mesmo dia pode dar resultados diferentes.
+- Antes de confiar no sistema, usa o backtest do TradingAgents:
+  `.venv/Scripts/tradingagents backtest NVDA,AAPL --start 2026-06-01 --end 2026-10-01 --every 7`
+- Isto é investigação, não aconselhamento financeiro.
+
+## Testes
+
+```bash
+.venv/Scripts/python -m pytest tests
+```

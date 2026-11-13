@@ -1,0 +1,20 @@
+# Tickers que a "empresa" analisa em cada corrida. Cada ticker = uma corrida
+# completa dos agentes (dezenas de chamadas LLM), por isso começa com poucos.
+watchlist = ["NVDA", "AAPL", "MSFT"]
+
+# Analistas: market, social, news, fundamentals
+analysts = ["market", "social", "news", "fundamentals"]
+
+[risk]
+max_position_pct = 0.10     # máximo por ticker (10% do equity)
+max_invested_pct = 0.60     # exposição total máxima (60% do equity)
+cash_buffer_pct = 0.05      # caixa que nunca se gasta
+min_trade_usd = 50          # ajustes menores que isto são ignorados
+overweight_fraction = 0.5   # Overweight -> pelo menos 50% do máximo por ticker
+underweight_keep = 0.5      # Underweight -> fica com 50% da posição
+
+# Opcional: substitui chaves do DEFAULT_CONFIG do TradingAgents.
+# O fornecedor e os modelos LLM definem-se no .env (TRADINGAGENTS_*).
+[tradingagents]
+max_debate_rounds = 1
+max_risk_discuss_rounds = 1
