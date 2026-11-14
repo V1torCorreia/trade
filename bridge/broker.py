@@ -11,7 +11,7 @@ from alpaca.data.historical import StockHistoricalDataClient
 from alpaca.data.requests import StockLatestTradeRequest
 from alpaca.trading.client import TradingClient
 from alpaca.trading.enums import AssetClass, OrderSide, QueryOrderStatus, TimeInForce
-from alpaca.trading.requests import GetOrdersRequest, MarketOrderRequest
+from alpaca.trading.requests import GetCalendarRequest, GetOrdersRequest, MarketOrderRequest
 
 from bridge.sizing import Holding, Order
 
@@ -47,6 +47,10 @@ class PaperBroker:
 
     def market_open(self) -> bool:
         return bool(self.trading.get_clock().is_open)
+
+    def is_trading_day(self, day) -> bool:
+        """True se a bolsa US abre nesse dia (fins de semana e feriados vêm vazios do calendário)."""
+        return bool(self.trading.get_calendar(GetCalendarRequest(start=day, end=day)))
 
     def has_open_order(self, symbol: str) -> bool:
         req = GetOrdersRequest(status=QueryOrderStatus.OPEN, symbols=[symbol])

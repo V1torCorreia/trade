@@ -42,6 +42,8 @@ def parse_args(argv=None):
     p.add_argument("--execute", action="store_true", help="envia as ordens para a conta PAPER")
     p.add_argument("--force", action="store_true", help="permite executar segunda vez no mesmo dia")
     p.add_argument("--no-scout", action="store_true", help="não junta os tickers em tendência do scout")
+    p.add_argument("--trading-day-only", action="store_true",
+                   help="sai sem fazer nada se hoje a bolsa US não abriu (fim de semana, feriado)")
     return p.parse_args(argv)
 
 
@@ -114,6 +116,10 @@ def main(argv=None) -> int:
     signals = parse_signals(args.signals) if args.signals else None
     if signals is None and not tickers:
         raise SystemExit("watchlist vazia: define watchlist no config.toml ou usa --tickers")
+
+    if args.trading_day_only and not PaperBroker().is_trading_day(date.today()):
+        print(f"{date.today()}: a bolsa US não abriu hoje; nada a fazer.")
+        return 0
 
     trade_date = date.today().isoformat()
     run_dir = ROOT / "runs" / trade_date

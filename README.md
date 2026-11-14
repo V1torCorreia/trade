@@ -86,6 +86,26 @@ Deixa-o aberto num terminal e corre o `bridge.run` noutro. O dashboard mostra:
 
 Só escuta em `127.0.0.1` e só lê dados: não envia ordens.
 
+## VM (Ubuntu)
+
+```bash
+git clone https://github.com/V1torCorreia/trade.git ~/trade && cd ~/trade
+# do teu PC: scp .env vm:~/trade/.env
+sudo npm i -g pm2          # se ainda não tiveres
+bash deploy/install.sh     # idempotente: para atualizar, git pull && bash deploy/install.sh
+pm2 startup                # uma vez, para o dashboard arrancar com a VM
+```
+
+O `deploy/install.sh` instala o venv e o TradingAgents (no commit testado), corre os testes e cria:
+
+- **`trade-run.timer`** (systemd): seg-sex às 21:45 em Lisboa corre
+  `bridge.run --execute --trading-day-only`, que sai sem fazer nada em feriados da bolsa US.
+  Para começar só com simulações: `RUN_ARGS="--trading-day-only" bash deploy/install.sh`.
+  Logs: `journalctl -u trade-run -f`. Próxima corrida: `systemctl list-timers trade-run.timer`.
+- **`trade-dashboard`** (pm2): o dashboard em `127.0.0.1:8787`. Logs: `pm2 logs trade-dashboard`.
+  Para o expor, usa o bloco de `deploy/Caddyfile.example`, **com `basic_auth`**: o dashboard
+  não tem login e mostra a conta e as transcrições.
+
 ## Regras (config.toml → `[risk]`)
 
 | Rating | Valor-alvo da posição |
