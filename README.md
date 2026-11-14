@@ -102,7 +102,7 @@ O `deploy/install.sh` instala o venv e o TradingAgents (no commit testado), corr
   `bridge.run --execute --trading-day-only`, que sai sem fazer nada em feriados da bolsa US.
   Para começar só com simulações: `RUN_ARGS="--trading-day-only" bash deploy/install.sh`.
   Logs: `journalctl -u trade-run -f`. Próxima corrida: `systemctl list-timers trade-run.timer`.
-- **`trade-dashboard`** (pm2): o dashboard em `127.0.0.1:8787`. Logs: `pm2 logs trade-dashboard`.
+- **`trade-dashboard`** (pm2): o dashboard em `127.0.0.1:4055`. Logs: `pm2 logs trade-dashboard`.
   Para o expor, usa o bloco de `deploy/Caddyfile.example`, **com `basic_auth`**: o dashboard
   não tem login e mostra a conta e as transcrições.
 

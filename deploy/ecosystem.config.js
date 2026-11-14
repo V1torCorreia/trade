@@ -1,4 +1,4 @@
-// Dashboard no pm2. Escuta só em 127.0.0.1:8787; o Caddy faz o reverse proxy (deploy/Caddyfile.example).
+// Dashboard no pm2. Escuta só em 127.0.0.1:4055; o Caddy faz o reverse proxy (deploy/Caddyfile.example).
 //   pm2 startOrReload deploy/ecosystem.config.js && pm2 save
 const path = require("path");
 const root = path.resolve(__dirname, "..");
@@ -9,7 +9,7 @@ module.exports = {
       name: "trade-dashboard",
       cwd: root,
       script: path.join(root, ".venv/bin/python"),
-      args: "-m bridge.dashboard --no-browser --port 8787",
+      args: "-m bridge.dashboard --no-browser --port 4055",
       interpreter: "none",
       autorestart: true,
       restart_delay: 5000,

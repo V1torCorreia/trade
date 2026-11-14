@@ -2,7 +2,7 @@
 # Instala (ou atualiza) o trade numa VM Ubuntu:
 #   - venv com uv + TradingAgents fixo no commit testado
 #   - corrida diária num timer systemd (seg-sex 21:45 em Lisboa, salta feriados da bolsa US)
-#   - dashboard no pm2, a escutar só em 127.0.0.1:8787 (o Caddy faz o reverse proxy)
+#   - dashboard no pm2, a escutar só em 127.0.0.1:4055 (o Caddy faz o reverse proxy)
 #
 #   git clone https://github.com/V1torCorreia/trade.git ~/trade && cd ~/trade
 #   scp .env para ~/trade/.env
@@ -96,7 +96,7 @@ fi
 
 step "feito"
 cat <<EOF
-Dashboard:      http://127.0.0.1:8787 (Caddy -> ver deploy/Caddyfile.example)
+Dashboard:      http://127.0.0.1:4055 (Caddy -> ver deploy/Caddyfile.example)
 Próxima corrida: systemctl list-timers trade-run.timer
 Logs corrida:   journalctl -u trade-run -f
 Logs dashboard: pm2 logs trade-dashboard
