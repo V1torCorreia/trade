@@ -92,7 +92,7 @@ button:hover { background: var(--surface-2); }
 .feed .time, .feed .sym { color: var(--muted); font-variant-numeric: tabular-nums; }
 .feed .kind { color: var(--ink-2); }
 .feed .text { overflow-wrap: anywhere; }
-.feed .kind-decision .text, .feed .kind-order .text { font-weight: 600; }
+.feed .kind-decision .text, .feed .kind-order .text, .feed .kind-scout .text { font-weight: 600; }
 .feed .kind-error .text { color: var(--down-text); }
 /* tabelas */
 .table-wrap { overflow-x: auto; }
@@ -207,7 +207,7 @@ const STAGE_PT = { pending: "à espera", running: "a trabalhar", done: "concluí
 const PHASE_PT = { starting: "a arrancar", account: "a ler a conta", analysing: "agentes a analisar",
   planning: "a planear ordens", executing: "a enviar ordens", done: "concluída", error: "falhou", idle: "sem corrida" };
 const KIND_PT = { tool: "ferramenta", message: "agente", debate: "debate", stage: "etapa", decision: "decisão",
-  order: "ordem", note: "nota", system: "sistema", error: "erro" };
+  order: "ordem", note: "nota", system: "sistema", error: "erro", scout: "scout" };
 const MODE_PT = { "dry-run": "simulação", execute: "com ordens", signals: "sinais manuais" };
 
 const state = { account: null, runs: [], live: null };

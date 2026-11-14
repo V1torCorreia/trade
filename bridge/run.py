@@ -4,6 +4,9 @@
     python -m bridge.run --execute               # envia as ordens do plano (conta paper)
     python -m bridge.run --tickers NVDA --analysts market,news   # teste mais barato
     python -m bridge.run --signals NVDA=Buy,AAPL=Hold           # salta os agentes (não gasta LLM)
+    python -m bridge.run --no-scout              # só watchlist + posições abertas
+
+Sem --tickers/--signals, a lista do dia é: watchlist + posições abertas + picks do scout ([scout] no config).
 """
 
 from __future__ import annotations
@@ -24,6 +27,7 @@ load_dotenv(ROOT / ".env")
 
 from bridge.broker import PaperBroker  # noqa: E402
 from bridge.live import LiveStatus, live_graph_class  # noqa: E402
+from bridge.scout import ScoutConfig, scout  # noqa: E402
 from bridge.sizing import RATINGS, Risk, plan_orders  # noqa: E402
 
 ANALYSTS = ("market", "social", "news", "fundamentals")
@@ -37,7 +41,17 @@ def parse_args(argv=None):
     p.add_argument("--signals", help="SYM=Rating,...: usa estes ratings em vez de correr os agentes")
     p.add_argument("--execute", action="store_true", help="envia as ordens para a conta PAPER")
     p.add_argument("--force", action="store_true", help="permite executar segunda vez no mesmo dia")
+    p.add_argument("--no-scout", action="store_true", help="não junta os tickers em tendência do scout")
     return p.parse_args(argv)
+
+
+def build_universe(watchlist: list[str], held: list[str], scouted: list[str]) -> list[str]:
+    """Watchlist + posições abertas (para nunca ficarem sem revisão) + picks do scout, sem repetidos."""
+    out: list[str] = []
+    for sym in (*watchlist, *held, *scouted):
+        if sym not in out:
+            out.append(sym)
+    return out
 
 
 def csv(value: str) -> list[str]:
@@ -115,11 +129,47 @@ def main(argv=None) -> int:
     return code
 
 
+def run_scout(broker, scout_cfg, exclude, ta_overrides, run_dir, live: LiveStatus) -> list[dict]:
+    """Corre o scout; se falhar, a corrida segue só com a watchlist."""
+    live.phase("scouting", "scout: a procurar os tickers em tendência")
+
+    def log(msg: str) -> None:
+        print(msg, flush=True)
+        live.event("scout", msg)
+
+    try:
+        result = scout(broker.trading, scout_cfg, exclude, ta_overrides, log=log)
+    except Exception as exc:
+        traceback.print_exc()
+        live.event("error", f"scout falhou ({type(exc).__name__}: {exc}); segue só com a watchlist")
+        return []
+    (run_dir / "scout.json").write_text(json.dumps(result.to_dict(), indent=2, ensure_ascii=False),
+                                        encoding="utf-8")
+    for p in result.picks:
+        print(f"scout: + {p['symbol']}  {p['reason']}")
+        live.event("scout", f"escolhido ({result.method}): {p['reason']}", write=False, symbol=p["symbol"])
+    live.write()
+    return result.picks
+
+
 def run(args, cfg, risk, tickers, analysts, signals, trade_date, run_dir, live: LiveStatus) -> int:
     live.phase("account", "a ler a conta Alpaca paper")
     broker = PaperBroker()
     equity, cash, holdings, portfolio = broker.snapshot()
     print(f"Conta PAPER: equity {equity:,.2f} USD | cash {cash:,.2f} USD | {len(holdings)} posições")
+
+    # Com a watchlist do config (sem --tickers nem --signals) junta as posições abertas e o scout.
+    universe = {"watchlist": list(tickers), "held": [], "scout": []}
+    if signals is None and not args.tickers:
+        universe["held"] = [s for s in holdings if s not in tickers]
+        scout_cfg = ScoutConfig(**cfg.get("scout", {}))
+        if scout_cfg.enabled and not args.no_scout:
+            universe["scout"] = run_scout(broker, scout_cfg, set(tickers) | set(holdings),
+                                          cfg.get("tradingagents", {}), run_dir, live)
+        tickers = build_universe(tickers, universe["held"], [p["symbol"] for p in universe["scout"]])
+        live.set_tickers(tickers)
+        if universe["held"]:
+            print("Posições abertas fora da watchlist (também analisadas):", ", ".join(universe["held"]))
 
     if signals is None:
         live.phase("analysing")
@@ -140,10 +190,10 @@ def run(args, cfg, risk, tickers, analysts, signals, trade_date, run_dir, live: 
         size = "tudo" if o.close_all else (f"{o.qty:g} un." if o.qty else f"{o.notional:,.2f} USD")
         print(f"  {o.side.upper():4} {o.symbol:6} {size:>14}  (~{o.notional:,.2f} USD, {o.reason})")
         live.event("order", f"plano: {o.side.upper()} {o.symbol} {size} (~{o.notional:,.2f} USD, {o.reason})",
-                   write=False)
+                   write=False, symbol=o.symbol)
 
     record = {"date": trade_date, "time": datetime.now().isoformat(timespec="seconds"),
-              "mode": live.data["mode"], "analysts": analysts,
+              "mode": live.data["mode"], "analysts": analysts, "universe": universe,
               "equity": equity, "cash": cash, "signals": signals, "plan": plan.to_dict(),
               "risk": risk.__dict__, "executed": False}
     (run_dir / "plan.json").write_text(json.dumps(record, indent=2, ensure_ascii=False), encoding="utf-8")
@@ -175,7 +225,7 @@ def run(args, cfg, risk, tickers, analysts, signals, trade_date, run_dir, live: 
         except Exception as exc:  # uma ordem falhada não trava as outras
             results.append({"symbol": o.symbol, "side": o.side, "status": f"error: {exc}"})
         print("  ", results[-1])
-        live.event("order", f"{o.side.upper()} {o.symbol}: {results[-1]['status']}")
+        live.event("order", f"{o.side.upper()} {o.symbol}: {results[-1]['status']}", symbol=o.symbol)
 
     record.update(executed=True, results=results)
     marker.write_text(json.dumps(record, indent=2, ensure_ascii=False), encoding="utf-8")

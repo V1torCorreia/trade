@@ -33,10 +33,41 @@ cp .env.example .env   # e preencher as chaves
 .venv/Scripts/python -m bridge.run --execute
 ```
 
-Cada corrida grava em `runs/<data>/`: `plan.json` (sinais e plano),
+Sem `--tickers` nem `--signals`, a lista do dia é **watchlist + posições abertas + picks do scout**.
+As posições abertas entram sempre, para nenhuma ficar sem revisão quando sai da watchlist ou do scout.
+
+Cada corrida grava em `runs/<data>/`: `plan.json` (sinais, plano e origem de cada ticker), `scout.json`,
 `reports/<TICKER>/` (relatórios dos agentes, com HTML), `transcripts/<TICKER>.txt` (todas as mensagens dos agentes)
 e `executed.json` (ordens enviadas). O estado ao vivo fica em `runs/live.json`.
 Uma segunda corrida com `--execute` no mesmo dia é recusada se não passares `--force`.
+
+### Scout (config.toml → `[scout]`)
+
+Antes dos agentes, junta à watchlist os `top_n` tickers mais "em tendência" do dia:
+
+1. **Candidatos** (Alpaca, grátis): mais ativos por negócios e por volume, maiores subidas/descidas
+   e tickers citados nas notícias (Benzinga) das últimas 24 h.
+2. **Filtros**: negociável e fracionável na Alpaca, ação (não ETF), preço ≥ `min_price`,
+   capitalização ≥ `min_market_cap_b` (yfinance).
+3. **Escolha**: uma chamada ao modelo quick com os candidatos e as manchetes, que prefere os que têm
+   um catalisador concreto. Se o LLM falhar, ficam os de maior pontuação (`use_llm = false` faz sempre isso).
+
+O resultado (candidatos, rejeitados e motivo, picks e razão) fica em `runs/<data>/scout.json`.
+Se o scout falhar, a corrida segue só com a watchlist. `--no-scout` desliga-o numa corrida.
+Os tickers em tendência são muitas vezes voláteis: o sizing aplica-lhes as mesmas regras de risco.
+
+### Modelos grátis (OpenRouter)
+
+Os modelos `:free` mudam e ficam muitas vezes limitados pelo fornecedor (erro 429 "Provider returned error").
+Antes de uma corrida, confirma que os do `.env` respondem e chamam ferramentas:
+
+```bash
+.venv/Scripts/python -m bridge.probe_models          # os modelos quick/deep do .env
+.venv/Scripts/python -m bridge.probe_models --free   # todos os :free com tool calling
+```
+
+Cada modelo testado gasta uma chamada do limite diário. Põe `TRADINGAGENTS_LLM_MAX_RETRIES=10` no `.env`
+para as corridas aguentarem os 429 passageiros.
 
 ## Dashboard
 

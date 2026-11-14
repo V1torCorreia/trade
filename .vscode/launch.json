@@ -1,0 +1,111 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Dashboard",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "bridge.dashboard",
+      "cwd": "${workspaceFolder}",
+      "python": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "console": "integratedTerminal",
+      "justMyCode": true
+    },
+    {
+      "name": "Run: teste Alpaca (sem LLM, sem ordens)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "bridge.run",
+      "args": ["--signals", "NVDA=Buy,AAPL=Hold"],
+      "cwd": "${workspaceFolder}",
+      "python": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "console": "integratedTerminal",
+      "justMyCode": true
+    },
+    {
+      "name": "Run: agentes, ticker à escolha (sem ordens)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "bridge.run",
+      "args": ["--tickers", "${input:tickers}", "--analysts", "${input:analysts}"],
+      "cwd": "${workspaceFolder}",
+      "python": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "console": "integratedTerminal",
+      "justMyCode": true
+    },
+    {
+      "name": "Run: watchlist completa (sem ordens)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "bridge.run",
+      "cwd": "${workspaceFolder}",
+      "python": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "console": "integratedTerminal",
+      "justMyCode": true
+    },
+    {
+      "name": "Run: watchlist completa + EXECUTE (paper)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "bridge.run",
+      "args": ["--execute"],
+      "cwd": "${workspaceFolder}",
+      "python": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "console": "integratedTerminal",
+      "justMyCode": true
+    },
+    {
+      "name": "Testar modelos OpenRouter (os do .env)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "bridge.probe_models",
+      "cwd": "${workspaceFolder}",
+      "python": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "console": "integratedTerminal",
+      "justMyCode": true
+    },
+    {
+      "name": "Testar modelos OpenRouter (todos os :free)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "bridge.probe_models",
+      "args": ["--free"],
+      "cwd": "${workspaceFolder}",
+      "python": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "console": "integratedTerminal",
+      "justMyCode": true
+    },
+    {
+      "name": "Testes (pytest)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pytest",
+      "args": ["tests", "-v"],
+      "cwd": "${workspaceFolder}",
+      "python": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "console": "integratedTerminal",
+      "justMyCode": false
+    }
+  ],
+  "compounds": [
+    {
+      "name": "Dashboard + agentes (ticker à escolha)",
+      "configurations": ["Dashboard", "Run: agentes, ticker à escolha (sem ordens)"],
+      "stopAll": false
+    }
+  ],
+  "inputs": [
+    {
+      "id": "tickers",
+      "type": "promptString",
+      "description": "Tickers separados por vírgulas",
+      "default": "NVDA"
+    },
+    {
+      "id": "analysts",
+      "type": "promptString",
+      "description": "Analistas (market,social,news,fundamentals)",
+      "default": "market,news"
+    }
+  ]
+}

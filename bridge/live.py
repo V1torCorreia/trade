@@ -53,9 +53,9 @@ class LiveStatus:
                 except PermissionError:
                     time.sleep(0.05)
 
-    def event(self, kind: str, text: str, write: bool = True) -> None:
+    def event(self, kind: str, text: str, write: bool = True, symbol: str | None = None) -> None:
         feed = self.data["feed"]
-        feed.append({"t": _now(), "symbol": self.data["current"], "kind": kind, "text": _clip(text)})
+        feed.append({"t": _now(), "symbol": symbol or self.data["current"], "kind": kind, "text": _clip(text)})
         del feed[:-FEED_SIZE]
         if write:
             self.write()
@@ -68,6 +68,12 @@ class LiveStatus:
 
     def _ticker(self, symbol: str) -> dict:
         return next(t for t in self.data["tickers"] if t["symbol"] == symbol)
+
+    def set_tickers(self, tickers: list[str]) -> None:
+        """Substitui a lista (depois de juntar posições abertas e o scout), mantendo o estado dos que já lá estavam."""
+        old = {t["symbol"]: t for t in self.data["tickers"]}
+        self.data["tickers"] = [old.get(s) or {"symbol": s, "status": "pending", "signal": None} for s in tickers]
+        self.write()
 
     # ciclo de vida por ticker -----------------------------------------------
     def start_ticker(self, symbol: str) -> None:
@@ -88,6 +94,7 @@ class LiveStatus:
         if signal != "ERROR":
             self.data["stages"] = {s: ("skip" if v == "skip" else "done") for s, v in self.data["stages"].items()}
         self.event("decision" if signal != "ERROR" else "error", f"{symbol}: decisão final {signal}")
+        self.data["current"] = None  # o que vem a seguir (plano, ordens) já não é deste ticker
 
     def finish(self, status: str = "done", error: str | None = None) -> None:
         self.data.update(status=status, phase=status, current=None, error=error)
