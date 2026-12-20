@@ -35,6 +35,8 @@ cp .env.example .env   # e preencher as chaves
 
 Sem `--tickers` nem `--signals`, a lista do dia é **watchlist + posições abertas + picks do scout**.
 As posições abertas entram sempre, para nenhuma ficar sem revisão quando sai da watchlist ou do scout.
+De cada empresa entra só uma classe de ações (GOOG/GOOGL, BRK.A/BRK.B…, lista em `bridge/companies.py`):
+a que tens em carteira, se houver. O scout também não sugere outra classe de uma empresa que já está na lista.
 
 Cada corrida grava em `runs/<data>/`: `plan.json` (sinais, plano e origem de cada ticker), `scout.json`,
 `reports/<TICKER>/` (relatórios dos agentes, com HTML), `transcripts/<TICKER>.txt` (todas as mensagens dos agentes)

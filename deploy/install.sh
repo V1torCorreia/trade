@@ -12,6 +12,7 @@
 # Variáveis opcionais:
 #   RUN_AT="Mon..Fri 21:45 Europe/Lisbon"        quando corre (formato OnCalendar do systemd)
 #   RUN_ARGS="--execute --trading-day-only"      argumentos do bridge.run; sem --execute = só simulação
+#   RUN_TIMEOUT=12h                              tempo máximo de uma corrida (~11 min por ticker)
 # Para atualizar: git pull && bash deploy/install.sh
 
 set -euo pipefail
@@ -21,6 +22,8 @@ TA_REPO="https://github.com/TauricResearch/TradingAgents.git"
 TA_COMMIT="9fa1196"
 RUN_AT="${RUN_AT:-Mon..Fri 21:45 Europe/Lisbon}"
 RUN_ARGS="${RUN_ARGS:---execute --trading-day-only}"
+# 21:45 + 12 h = 09:45 em Lisboa, ainda antes da abertura em Nova Iorque (14:30).
+RUN_TIMEOUT="${RUN_TIMEOUT:-12h}"
 RUN_USER="$(id -un)"
 cd "$ROOT"
 
@@ -67,7 +70,7 @@ WorkingDirectory=$ROOT
 Environment=PYTHONUNBUFFERED=1
 Environment=PYTHONIOENCODING=utf-8
 ExecStart=$ROOT/.venv/bin/python -m bridge.run $RUN_ARGS
-TimeoutStartSec=5h
+TimeoutStartSec=$RUN_TIMEOUT
 Nice=10
 EOF
 sudo tee /etc/systemd/system/trade-run.timer >/dev/null <<EOF
@@ -99,7 +102,7 @@ WorkingDirectory=$ROOT
 Environment=PYTHONUNBUFFERED=1
 Environment=PYTHONIOENCODING=utf-8
 ExecStart=$ROOT/.venv/bin/python -m bridge.run --resume
-TimeoutStartSec=5h
+TimeoutStartSec=$RUN_TIMEOUT
 Nice=10
 EOF
 sudo tee /etc/systemd/system/trade-resume.timer >/dev/null <<EOF

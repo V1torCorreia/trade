@@ -20,6 +20,8 @@ from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Callable
 
+from bridge.companies import company
+
 SYMBOL_RE = re.compile(r"^[A-Z]{1,5}$")  # tira warrants, units, classes com ponto, etc.
 FUND_RE = re.compile(r"\b(ETF|ETN|Fund|Trust|ProShares|Direxion|iShares|SPDR|Leveraged|[23]X)\b", re.I)
 
@@ -95,8 +97,15 @@ def merge_sources(most_trades: list[str], most_volume: list[str],
 
 
 def rank(cands: dict[str, Candidate], exclude: set[str]) -> list[Candidate]:
-    pool = [c for c in cands.values() if c.symbol not in exclude and SYMBOL_RE.match(c.symbol)]
-    return sorted(pool, key=lambda c: (-c.score, c.symbol))
+    """Por pontuação; sem os excluídos nem outra classe de ações da mesma empresa (GOOG se há GOOGL)."""
+    taken = {company(s) for s in exclude}
+    out = []
+    pool = (c for c in cands.values() if SYMBOL_RE.match(c.symbol))
+    for c in sorted(pool, key=lambda c: (-c.score, c.symbol)):
+        if company(c.symbol) not in taken:
+            taken.add(company(c.symbol))
+            out.append(c)
+    return out
 
 
 def rejection(asset, info: dict, cfg: ScoutConfig) -> str | None:

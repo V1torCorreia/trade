@@ -24,6 +24,20 @@ def test_universe_always_includes_held_positions():
     assert "XOM" in build_universe(["NVDA"], ["XOM"], [])
 
 
+def test_universe_keeps_one_share_class_per_company():
+    # GOOGL na watchlist, o scout traz GOOG: fica só a primeira
+    assert build_universe(["NVDA", "GOOGL"], [], ["GOOG", "PLTR"]) == ["NVDA", "GOOGL", "PLTR"]
+
+
+def test_universe_prefers_the_share_class_you_hold():
+    # tens GOOG em carteira: entra no lugar do GOOGL da watchlist (senão comprava GOOGL além do GOOG)
+    assert build_universe(["NVDA", "GOOGL"], ["GOOG"], [], owned={"GOOG"}) == ["NVDA", "GOOG"]
+
+
+def test_universe_keeps_both_share_classes_if_both_are_held():
+    assert build_universe(["GOOGL"], ["GOOG"], [], owned={"GOOGL", "GOOG"}) == ["GOOGL", "GOOG"]
+
+
 # candidatos e pontuação ---------------------------------------------------------
 
 def test_sources_add_up_and_rank():
@@ -31,6 +45,16 @@ def test_sources_add_up_and_rank():
     assert cands["PLTR"].sources == ["mais negócios", "mais volume", "maiores subidas"]
     assert cands["PLTR"].change_pct == 8.0
     assert [c.symbol for c in rank(cands, exclude=set())][:2] == ["PLTR", "NVDA"]
+
+
+def test_rank_skips_other_share_class_of_excluded_company():
+    cands = merge_sources(["GOOG", "PLTR"], [], [], [], {})
+    assert [c.symbol for c in rank(cands, exclude={"GOOGL"})] == ["PLTR"]
+
+
+def test_rank_keeps_best_share_class_only():
+    cands = merge_sources(["GOOG"], ["GOOG", "GOOGL"], [], [], {})
+    assert [c.symbol for c in rank(cands, exclude=set())] == ["GOOG"]
 
 
 def test_single_news_mention_is_not_a_candidate():

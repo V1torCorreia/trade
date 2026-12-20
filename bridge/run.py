@@ -32,6 +32,7 @@ ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
 
 from bridge.broker import PaperBroker  # noqa: E402
+from bridge.companies import same_company  # noqa: E402
 from bridge.live import LiveStatus, live_graph_class  # noqa: E402
 from bridge.progress import Progress, find_resumable  # noqa: E402
 from bridge.scout import ScoutConfig, scout  # noqa: E402
@@ -62,12 +63,24 @@ def parse_args(argv=None):
     return p.parse_args(argv)
 
 
-def build_universe(watchlist: list[str], held: list[str], scouted: list[str]) -> list[str]:
-    """Watchlist + posições abertas (para nunca ficarem sem revisão) + picks do scout, sem repetidos."""
+def build_universe(watchlist: list[str], held: list[str], scouted: list[str],
+                   owned: set[str] | None = None) -> list[str]:
+    """Watchlist + posições abertas (para nunca ficarem sem revisão) + picks do scout, sem repetidos.
+
+    De cada empresa só entra uma classe de ações (GOOG/GOOGL): a que está em carteira (`owned`,
+    por omissão `held`), no lugar da outra. Se as duas estiverem em carteira, entram as duas,
+    para nenhuma posição ficar sem revisão.
+    """
+    owned = set(held) if owned is None else owned
     out: list[str] = []
     for sym in (*watchlist, *held, *scouted):
-        if sym not in out:
+        if sym in out:
+            continue
+        twin = next((s for s in out if same_company(s, sym)), None)
+        if twin is None or (twin in owned and sym in owned):
             out.append(sym)
+        elif sym in owned and twin not in owned:
+            out[out.index(twin)] = sym
     return out
 
 
@@ -230,7 +243,13 @@ def run(args, cfg, risk, tickers, analysts, signals, trade_date, run_dir, live: 
         if scout_cfg.enabled and not args.no_scout:
             universe["scout"] = run_scout(broker, scout_cfg, set(tickers) | set(holdings),
                                           cfg.get("tradingagents", {}), run_dir, live)
-        tickers = build_universe(tickers, universe["held"], [p["symbol"] for p in universe["scout"]])
+        wanted = [*tickers, *universe["held"], *(p["symbol"] for p in universe["scout"])]
+        tickers = build_universe(tickers, universe["held"], [p["symbol"] for p in universe["scout"]],
+                                 owned=set(holdings))
+        for sym in dict.fromkeys(s for s in wanted if s not in tickers):
+            twin = next(t for t in tickers if same_company(t, sym))
+            print(f"{sym}: mesma empresa que {twin}; só {twin} é analisado")
+            live.event("note", f"{sym} fica de fora: mesma empresa que {twin}", write=False, symbol=sym)
         live.set_tickers(tickers)
         if universe["held"]:
             print("Posições abertas fora da watchlist (também analisadas):", ", ".join(universe["held"]))
