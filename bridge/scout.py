@@ -270,7 +270,8 @@ def scout(trading, cfg: ScoutConfig, exclude: set[str], ta_overrides: dict,
         try:
             language = (ta_overrides.get("output_language")
                         or os.environ.get("TRADINGAGENTS_OUTPUT_LANGUAGE") or "English")
-            text = _ask_llm(build_prompt(shortlist, cfg.top_n, language), ta_overrides)
+            log(f"scout: a pedir ao LLM os {cfg.top_n} melhores de {len(shortlist)}...")
+            text =_ask_llm(build_prompt(shortlist, cfg.top_n, language), ta_overrides)
             picks = parse_picks(text, [c.symbol for c in shortlist], cfg.top_n)
             method = "llm"
             if not picks:
