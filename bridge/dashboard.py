@@ -22,6 +22,8 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 from dotenv import load_dotenv
 
+from bridge.live import run_is_dead
+
 ROOT = Path(__file__).resolve().parent.parent
 RUNS = ROOT / "runs"
 PAGE = Path(__file__).with_name("dashboard.html")
@@ -36,6 +38,20 @@ def read_json(path: Path):
         return json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
+
+
+def live_status() -> dict:
+    """live.json, mas uma corrida "running" cujo processo já morreu (reboot, kill -9) passa a "interrupted"."""
+    data = read_json(RUNS / "live.json") or {"status": "idle"}
+    if data.get("status") != "running" or not run_is_dead(data):
+        return data
+    data.update(status="interrupted", phase="interrupted", current=None,
+                error="A corrida parou a meio: o processo já não existe (reboot da máquina ou morto à força). "
+                      "Os tickers já analisados estão guardados; retoma com: python -m bridge.run --resume")
+    for t in data.get("tickers", []):
+        if t.get("status") == "running":
+            t["status"] = "interrupted"
+    return data
 
 
 def runs_index() -> list[dict]:
@@ -178,7 +194,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in ("/", "/index.html"):
             return self._send(HTTPStatus.OK, PAGE.read_bytes(), "text/html; charset=utf-8")
         if path == "/api/live":
-            return self._json(read_json(RUNS / "live.json") or {"status": "idle"})
+            return self._json(live_status())
         if path == "/api/runs":
             return self._json(runs_index())
         if path == "/api/account":

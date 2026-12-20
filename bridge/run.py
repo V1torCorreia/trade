@@ -5,8 +5,13 @@
     python -m bridge.run --tickers NVDA --analysts market,news   # teste mais barato
     python -m bridge.run --signals NVDA=Buy,AAPL=Hold           # salta os agentes (não gasta LLM)
     python -m bridge.run --no-scout              # só watchlist + posições abertas
+    python -m bridge.run --resume                # acaba a última corrida interrompida (reboot, kill)
 
 Sem --tickers/--signals, a lista do dia é: watchlist + posições abertas + picks do scout ([scout] no config).
+
+Cada corrida grava runs/<data>/progress.json com o universo e o sinal de cada ticker à medida que acaba.
+--resume retoma a mais recente que ficou a meio: mesma data, mesmos tickers e mesmo modo (--execute ou não),
+e só corre os agentes nos tickers que faltam.
 """
 
 from __future__ import annotations
@@ -14,6 +19,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import json
+import signal as _signal
 import sys
 import tomllib
 import traceback
@@ -27,10 +33,15 @@ load_dotenv(ROOT / ".env")
 
 from bridge.broker import PaperBroker  # noqa: E402
 from bridge.live import LiveStatus, live_graph_class  # noqa: E402
+from bridge.progress import Progress, find_resumable  # noqa: E402
 from bridge.scout import ScoutConfig, scout  # noqa: E402
 from bridge.sizing import RATINGS, Risk, plan_orders  # noqa: E402
+from bridge.throttle import install as install_llm_throttle  # noqa: E402
+
+install_llm_throttle()
 
 ANALYSTS = ("market", "social", "news", "fundamentals")
+RUNS = ROOT / "runs"
 
 
 def parse_args(argv=None):
@@ -44,6 +55,10 @@ def parse_args(argv=None):
     p.add_argument("--no-scout", action="store_true", help="não junta os tickers em tendência do scout")
     p.add_argument("--trading-day-only", action="store_true",
                    help="sai sem fazer nada se hoje a bolsa US não abriu (fim de semana, feriado)")
+    p.add_argument("--resume", action="store_true",
+                   help="acaba a última corrida interrompida (se houver); ignora --tickers/--analysts/--execute")
+    p.add_argument("--resume-max-age", type=float, default=20, metavar="HORAS",
+                   help="só retoma corridas que começaram há menos disto (omissão: 20)")
     return p.parse_args(argv)
 
 
@@ -71,7 +86,8 @@ def parse_signals(value: str) -> dict[str, str]:
     return out
 
 
-def analyse(tickers, trade_date, analysts, portfolio, ta_overrides, run_dir, live: LiveStatus) -> dict[str, str]:
+def analyse(tickers, trade_date, analysts, portfolio, ta_overrides, run_dir, live: LiveStatus,
+            progress: Progress) -> dict[str, str]:
     # Importado aqui para que --signals não precise de carregar o LangGraph.
     from tradingagents.default_config import DEFAULT_CONFIG
     from tradingagents.portfolio import PortfolioContext
@@ -88,6 +104,11 @@ def analyse(tickers, trade_date, analysts, portfolio, ta_overrides, run_dir, liv
 
     signals = {}
     for i, ticker in enumerate(tickers, 1):
+        if ticker in progress.signals:
+            signals[ticker] = progress.signals[ticker]
+            print(f"[{i}/{len(tickers)}] {ticker}: já analisado antes da interrupção -> {signals[ticker]}", flush=True)
+            live.restore_ticker(ticker, signals[ticker])
+            continue
         print(f"[{i}/{len(tickers)}] {ticker}: a correr os agentes...", flush=True)
         live.start_ticker(ticker)
         try:
@@ -99,16 +120,26 @@ def analyse(tickers, trade_date, analysts, portfolio, ta_overrides, run_dir, liv
             traceback.print_exc()
             live.event("error", f"{ticker}: {type(exc).__name__}: {exc}")
             signal = "ERROR"
+        progress.record(ticker, signal)
         live.finish_ticker(ticker, signal)
         print(f"    -> {signal}", flush=True)
         signals[ticker] = signal
     return signals
 
 
+def _on_sigterm(signum, frame):
+    # Sem isto o SIGTERM (systemctl stop, shutdown) mata o processo sem passar pelo finally/except,
+    # e o dashboard ficava a mostrar a corrida "a analisar" para sempre.
+    raise SystemExit("interrompida por SIGTERM (systemctl stop ou shutdown); retoma com --resume")
+
+
 def main(argv=None) -> int:
     args = parse_args(argv)
     cfg = tomllib.loads(Path(args.config).read_text(encoding="utf-8"))
     risk = Risk(**cfg.get("risk", {}))
+    _signal.signal(_signal.SIGTERM, _on_sigterm)
+    if args.resume:
+        return resume(args, cfg, risk)
     tickers = [t.upper() for t in (csv(args.tickers) if args.tickers else cfg.get("watchlist", []))]
     analysts = csv(args.analysts) if args.analysts else cfg.get("analysts", list(ANALYSTS))
     if bad := [a for a in analysts if a not in ANALYSTS]:
@@ -122,17 +153,42 @@ def main(argv=None) -> int:
         return 0
 
     trade_date = date.today().isoformat()
-    run_dir = ROOT / "runs" / trade_date
+    run_dir = RUNS / trade_date
     run_dir.mkdir(parents=True, exist_ok=True)
     mode = "signals" if signals else ("execute" if args.execute else "dry-run")
-    live = LiveStatus(ROOT / "runs" / "live.json", mode, list(signals or tickers), analysts)
+    live = LiveStatus(RUNS / "live.json", mode, list(signals or tickers), analysts)
+    return _guarded(live, lambda: run(args, cfg, risk, tickers, analysts, signals, trade_date, run_dir, live))
+
+
+def _guarded(live: LiveStatus, body) -> int:
     try:
-        code = run(args, cfg, risk, tickers, analysts, signals, trade_date, run_dir, live)
+        code = body()
     except BaseException as exc:
         live.finish("error", f"{type(exc).__name__}: {exc}")
         raise
     live.finish("done")
     return code
+
+
+def resume(args, cfg, risk: Risk) -> int:
+    """Acaba a última corrida por acabar: mesma data, universo, analistas e modo."""
+    prog = find_resumable(RUNS, args.resume_max_age)
+    if prog is None:
+        print(f"Nada para retomar (nenhuma corrida a meio nas últimas {args.resume_max_age:g} h).")
+        return 0
+    if prog.is_alive():
+        print(f"A corrida de {prog.date} ainda está a correr (pid {prog.data.get('pid')}); nada a fazer.")
+        return 1
+    missing = prog.pending()
+    print(f"A retomar a corrida de {prog.date} (modo {prog.data['mode']}, começou {prog.data['started']}): "
+          f"{len(prog.signals)}/{len(prog.tickers)} tickers já feitos, faltam {', '.join(missing) or 'nenhum'}.")
+    args.execute = prog.data["mode"] == "execute"
+    args.tickers = None
+    run_dir = RUNS / prog.date
+    live = LiveStatus(RUNS / "live.json", prog.data["mode"], prog.tickers, prog.data["analysts"], date=prog.date)
+    live.event("system", f"retomada a corrida de {prog.date}: {len(prog.signals)}/{len(prog.tickers)} já feitos")
+    return _guarded(live, lambda: run(args, cfg, risk, prog.tickers, prog.data["analysts"], None, prog.date,
+                                      run_dir, live, resumed=prog))
 
 
 def run_scout(broker, scout_cfg, exclude, ta_overrides, run_dir, live: LiveStatus) -> list[dict]:
@@ -158,15 +214,17 @@ def run_scout(broker, scout_cfg, exclude, ta_overrides, run_dir, live: LiveStatu
     return result.picks
 
 
-def run(args, cfg, risk, tickers, analysts, signals, trade_date, run_dir, live: LiveStatus) -> int:
+def run(args, cfg, risk, tickers, analysts, signals, trade_date, run_dir, live: LiveStatus,
+        resumed: Progress | None = None) -> int:
     live.phase("account", "a ler a conta Alpaca paper")
     broker = PaperBroker()
     equity, cash, holdings, portfolio = broker.snapshot()
     print(f"Conta PAPER: equity {equity:,.2f} USD | cash {cash:,.2f} USD | {len(holdings)} posições")
 
     # Com a watchlist do config (sem --tickers nem --signals) junta as posições abertas e o scout.
-    universe = {"watchlist": list(tickers), "held": [], "scout": []}
-    if signals is None and not args.tickers:
+    # Ao retomar, o universo é o que ficou gravado (o scout não volta a correr).
+    universe = resumed.data["universe"] if resumed else {"watchlist": list(tickers), "held": [], "scout": []}
+    if resumed is None and signals is None and not args.tickers:
         universe["held"] = [s for s in holdings if s not in tickers]
         scout_cfg = ScoutConfig(**cfg.get("scout", {}))
         if scout_cfg.enabled and not args.no_scout:
@@ -177,9 +235,13 @@ def run(args, cfg, risk, tickers, analysts, signals, trade_date, run_dir, live: 
         if universe["held"]:
             print("Posições abertas fora da watchlist (também analisadas):", ", ".join(universe["held"]))
 
+    progress = None
     if signals is None:
+        progress = resumed or Progress.new(run_dir, trade_date, live.data["mode"], analysts, universe, tickers)
+        progress.claim(resumed=resumed is not None)
         live.phase("analysing")
-        signals = analyse(tickers, trade_date, analysts, portfolio, cfg.get("tradingagents", {}), run_dir, live)
+        signals = analyse(tickers, trade_date, analysts, portfolio, cfg.get("tradingagents", {}), run_dir, live,
+                          progress)
     else:
         for sym, rating in signals.items():
             live.start_ticker(sym)
@@ -203,6 +265,8 @@ def run(args, cfg, risk, tickers, analysts, signals, trade_date, run_dir, live: 
               "equity": equity, "cash": cash, "signals": signals, "plan": plan.to_dict(),
               "risk": risk.__dict__, "executed": False}
     (run_dir / "plan.json").write_text(json.dumps(record, indent=2, ensure_ascii=False), encoding="utf-8")
+    if progress is not None:
+        progress.mark_finished()  # daqui em diante já não há nada a retomar (o executed.json evita repetir ordens)
 
     if not args.execute:
         print("\nDry-run: nenhuma ordem enviada. Usa --execute para enviar para a conta paper.")

@@ -41,6 +41,21 @@ Cada corrida grava em `runs/<data>/`: `plan.json` (sinais, plano e origem de cad
 e `executed.json` (ordens enviadas). O estado ao vivo fica em `runs/live.json`.
 Uma segunda corrida com `--execute` no mesmo dia é recusada se não passares `--force`.
 
+### Corridas interrompidas
+
+Uma corrida dos agentes demora horas. Se o processo morrer a meio (reboot da VM, `kill`), o
+`runs/<data>/progress.json` guarda o universo do dia e o sinal de cada ticker já acabado:
+
+```bash
+.venv/Scripts/python -m bridge.run --resume
+```
+
+O `--resume` acaba a corrida mais recente que ficou a meio, se começou há menos de 20 h (`--resume-max-age`).
+Usa a mesma data, os mesmos tickers e o mesmo modo (com ou sem `--execute`). Só corre os agentes nos tickers
+que faltam e nos que deram ERROR. Se o processo original ainda estiver vivo, não faz nada. O dashboard
+marca uma corrida como **interrompida** quando o processo que a escrevia já não existe. Na VM, o
+`trade-resume` faz isto sozinho 3 min depois de cada arranque.
+
 ### Scout (config.toml → `[scout]`)
 
 Antes dos agentes, junta à watchlist os `top_n` tickers mais "em tendência" do dia:

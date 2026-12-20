@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import os
+import socket
+import sys
 import threading
 import time
 from datetime import datetime
@@ -16,6 +18,56 @@ REPORT_KEY = {"market_report": "market", "sentiment_report": "social",
 FEED_SIZE = 80
 
 
+def _boot_id() -> str | None:
+    """Muda a cada arranque da máquina (Linux); serve para saber que houve reboot desde a corrida."""
+    try:
+        return Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+    except OSError:
+        return None
+
+
+def process_identity() -> dict:
+    """O que é preciso para, mais tarde, saber se este processo ainda está vivo."""
+    return {"pid": os.getpid(), "host": socket.gethostname(), "boot_id": _boot_id()}
+
+
+def _pid_alive(pid: int) -> bool:
+    if sys.platform == "win32":  # os.kill(pid, 0) no Windows MATA o processo
+        import ctypes
+        kernel32 = ctypes.windll.kernel32
+        handle = kernel32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+        if not handle:
+            return False
+        code = ctypes.c_ulong()
+        ok = kernel32.GetExitCodeProcess(handle, ctypes.byref(code))
+        kernel32.CloseHandle(handle)
+        return not ok or code.value == 259  # STILL_ACTIVE
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    cmdline = Path(f"/proc/{pid}/cmdline")
+    if cmdline.exists():  # o PID pode ter sido reaproveitado por outro programa
+        try:
+            return b"bridge.run" in cmdline.read_bytes()
+        except OSError:
+            return True
+    return True
+
+
+def run_is_dead(info: dict) -> bool | None:
+    """True se o processo que escreveu `info` (pid/host/boot_id) já não existe; None se não dá para saber."""
+    pid = info.get("pid")
+    if not pid or info.get("host") != socket.gethostname():
+        return None
+    boot = _boot_id()
+    if info.get("boot_id") and boot and info["boot_id"] != boot:
+        return True  # a máquina reiniciou desde então
+    return not _pid_alive(int(pid))
+
+
 def _now() -> str:
     return datetime.now().isoformat(timespec="seconds")
 
@@ -26,7 +78,7 @@ def _clip(text: str, n: int = 300) -> str:
 
 
 class LiveStatus:
-    def __init__(self, path: Path, mode: str, tickers: list[str], analysts: list[str]):
+    def __init__(self, path: Path, mode: str, tickers: list[str], analysts: list[str], date: str | None = None):
         self.path = path
         self.analysts = analysts
         self._lock = threading.Lock()
@@ -34,7 +86,8 @@ class LiveStatus:
         self._last_debate: dict[str, str] = {}
         self.data = {
             "status": "running", "phase": "starting", "mode": mode,
-            "date": datetime.now().date().isoformat(), "started": _now(), "updated": _now(),
+            "date": date or datetime.now().date().isoformat(), "started": _now(), "updated": _now(),
+            **process_identity(),
             "tickers": [{"symbol": t, "status": "pending", "signal": None} for t in tickers],
             "current": None, "stages": {}, "feed": [], "error": None,
         }
@@ -76,6 +129,11 @@ class LiveStatus:
         self.write()
 
     # ciclo de vida por ticker -----------------------------------------------
+    def restore_ticker(self, symbol: str, signal: str) -> None:
+        """Ticker já analisado numa corrida anterior (retomada): mostra o sinal sem correr os agentes."""
+        self._ticker(symbol).update(status="done", signal=signal, resumed=True)
+        self.event("decision", f"{symbol}: {signal} (da corrida interrompida, não repetido)", symbol=symbol)
+
     def start_ticker(self, symbol: str) -> None:
         self.data["current"] = symbol
         self._seen.clear()

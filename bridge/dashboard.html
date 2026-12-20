@@ -203,9 +203,11 @@ const STAGES = [
   ["market", "Mercado"], ["social", "Sentimento"], ["news", "Notícias"], ["fundamentals", "Fundamentais"],
   ["research", "Bull vs Bear"], ["trader", "Trader"], ["risk", "Risco + PM"],
 ];
+const TICKER_PT = { running: "a analisar", interrupted: "interrompido", pending: "à espera" };
 const STAGE_PT = { pending: "à espera", running: "a trabalhar", done: "concluído", skip: "não usado" };
 const PHASE_PT = { starting: "a arrancar", account: "a ler a conta", analysing: "agentes a analisar",
-  planning: "a planear ordens", executing: "a enviar ordens", done: "concluída", error: "falhou", idle: "sem corrida" };
+  planning: "a planear ordens", executing: "a enviar ordens", done: "concluída", error: "falhou",
+  interrupted: "interrompida", idle: "sem corrida" };
 const KIND_PT = { tool: "ferramenta", message: "agente", debate: "debate", stage: "etapa", decision: "decisão",
   order: "ordem", note: "nota", system: "sistema", error: "erro", scout: "scout" };
 const MODE_PT = { "dry-run": "simulação", execute: "com ordens", signals: "sinais manuais" };
@@ -287,7 +289,7 @@ function renderHeader() {
   }
   const l = state.live || { status: "idle" };
   const running = l.status === "running";
-  const kind = running ? "warn" : l.status === "error" ? "crit" : l.status === "done" ? "good" : "";
+  const kind = running ? "warn" : ["error", "interrupted"].includes(l.status) ? "crit" : l.status === "done" ? "good" : "";
   const label = running ? `corrida: ${PHASE_PT[l.phase] || l.phase}` :
     l.status === "idle" ? "sem corrida" : `última corrida ${PHASE_PT[l.status] || l.status} · ${dt(l.updated)}`;
   replace("runpill", dot(kind, running), el("span", { text: label }));
@@ -338,12 +340,13 @@ function renderLive() {
   }
   $("live-sub").textContent = `${l.date} · ${MODE_PT[l.mode] || l.mode} · início ${time(l.started)}`;
   const chips = el("div", { class: "chips" }, l.tickers.map(t => {
-    const k = t.status === "done" ? "good" : t.status === "error" ? "crit" : t.status === "running" ? "warn" : "";
+    const k = t.status === "done" ? "good" : ["error", "interrupted"].includes(t.status) ? "crit"
+      : t.status === "running" ? "warn" : "";
     return el("span", { class: `chip ${t.symbol === l.current ? "current" : ""}` },
       dot(k, t.status === "running"), el("strong", { text: t.symbol }),
       t.signal ? el("span", { class: RATINGS.includes(t.signal) ? `sig ${t.signal}` : "sig other",
         style: "padding:0 6px;display:inline-block;width:auto;min-width:0", text: RATING_ABBR[t.signal] || t.signal })
-        : el("span", { class: "muted", text: t.status === "running" ? "a analisar" : "à espera" }));
+        : el("span", { class: "muted", text: TICKER_PT[t.status] || "à espera" }));
   }));
   const parts = [chips];
   if (l.current && l.stages && Object.keys(l.stages).length) {
@@ -572,8 +575,10 @@ let lastLiveUpdate = null;
 async function loadLive() {
   try {
     const l = await getJSON("/api/live");
-    const changed = l.updated !== lastLiveUpdate;
-    lastLiveUpdate = l.updated;
+    // o estado conta: o servidor pode passar uma corrida a "interrupted" sem o updated mudar
+    const key = `${l.updated}|${l.status}`;
+    const changed = key !== lastLiveUpdate;
+    lastLiveUpdate = key;
     const finished = state.live && state.live.status === "running" && l.status !== "running";
     state.live = l;
     if (changed) { renderLive(); renderHeader(); }
