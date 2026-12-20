@@ -26,9 +26,19 @@ def _boot_id() -> str | None:
         return None
 
 
+def _start_ticks(pid: int) -> int | None:
+    """Instante de arranque do processo (Linux, em ticks desde o boot); distingue um PID reaproveitado."""
+    try:
+        stat = Path(f"/proc/{pid}/stat").read_text()
+        return int(stat.rsplit(")", 1)[1].split()[19])  # campo 22; o nome entre () pode ter espaços
+    except (OSError, ValueError, IndexError):
+        return None
+
+
 def process_identity() -> dict:
     """O que é preciso para, mais tarde, saber se este processo ainda está vivo."""
-    return {"pid": os.getpid(), "host": socket.gethostname(), "boot_id": _boot_id()}
+    pid = os.getpid()
+    return {"pid": pid, "host": socket.gethostname(), "boot_id": _boot_id(), "pid_start": _start_ticks(pid)}
 
 
 def _pid_alive(pid: int) -> bool:
@@ -48,12 +58,6 @@ def _pid_alive(pid: int) -> bool:
         return False
     except PermissionError:
         return True
-    cmdline = Path(f"/proc/{pid}/cmdline")
-    if cmdline.exists():  # o PID pode ter sido reaproveitado por outro programa
-        try:
-            return b"bridge.run" in cmdline.read_bytes()
-        except OSError:
-            return True
     return True
 
 
@@ -65,7 +69,10 @@ def run_is_dead(info: dict) -> bool | None:
     boot = _boot_id()
     if info.get("boot_id") and boot and info["boot_id"] != boot:
         return True  # a máquina reiniciou desde então
-    return not _pid_alive(int(pid))
+    if not _pid_alive(int(pid)):
+        return True
+    started = info.get("pid_start")
+    return started is not None and _start_ticks(int(pid)) != started  # outro programa com o mesmo PID
 
 
 def _now() -> str:

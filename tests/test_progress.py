@@ -92,3 +92,11 @@ def test_other_boot_is_dead():
 def test_other_host_is_unknown():
     info = {**process_identity(), "host": socket.gethostname() + "-outra"}
     assert run_is_dead(info) is None
+
+
+def test_reused_pid_is_dead():
+    info = process_identity()
+    if info["pid_start"] is None:  # só Linux tem /proc/<pid>/stat
+        return
+    info["pid_start"] -= 1  # mesmo PID, outro processo
+    assert run_is_dead(info) is True
