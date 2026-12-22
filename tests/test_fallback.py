@@ -67,16 +67,42 @@ def test_dated_variant_of_the_same_model_is_not_a_fallback():
 
 def test_watch_notifies_only_on_changes(monkeypatch):
     notes = []
-    monkeypatch.setattr(fallback, "notify", notes.append)
+    monkeypatch.setattr(fallback, "notify", lambda model, served: notes.append((model, served)))
     watch = fallback.FallbackWatch(ULTRA)
     for served in [ULTRA, "z-ai/glm-5.3:free", "liquid/lfm-3-1.7b:free", "z-ai/glm-5.3:free", ULTRA, ULTRA]:
         watch.on_llm_end(result(served))
-    assert notes == [f"{ULTRA} falhou; respondeu a reserva z-ai/glm-5.3:free", f"{ULTRA} voltou a responder"]
+    assert notes == [(ULTRA, "z-ai/glm-5.3:free"), (ULTRA, None)]
+    assert fallback.describe(*notes[0]) == f"{ULTRA} falhou; respondeu a reserva z-ai/glm-5.3:free"
+    assert fallback.describe(*notes[1]) == f"{ULTRA} voltou a responder"
 
 
 def test_watch_reads_model_from_message_when_llm_output_is_empty(monkeypatch):
     notes = []
-    monkeypatch.setattr(fallback, "notify", notes.append)
+    monkeypatch.setattr(fallback, "notify", lambda model, served: notes.append((model, served)))
     msg = AIMessage("", response_metadata={"model_name": "z-ai/glm-5.3:free"})
     fallback.FallbackWatch(ULTRA).on_llm_end(LLMResult(generations=[[ChatGeneration(message=msg)]]))
-    assert notes == [f"{ULTRA} falhou; respondeu a reserva z-ai/glm-5.3:free"]
+    assert notes == [(ULTRA, "z-ai/glm-5.3:free")]
+
+
+# modelos retirados do OpenRouter ------------------------------------------------------
+
+def test_retired_reserve_leaves_the_list(monkeypatch):
+    # um ID inexistente em `models` faz o OpenRouter recusar o pedido inteiro (400)
+    monkeypatch.setattr(fallback, "_retired", {"z-ai/glm-5.3:free"})
+    m = llm()
+    fallback.attach(m, RESERVES)
+    assert m.model_name == ULTRA and m.extra_body["models"] == ["openrouter/free"]
+
+
+def test_retired_tier_model_is_replaced_by_first_valid_reserve(monkeypatch):
+    monkeypatch.setattr(fallback, "_retired", {ULTRA})
+    m = llm()
+    fallback.attach(m, RESERVES)
+    assert m.model_name == "z-ai/glm-5.3:free" and m.extra_body["models"] == ["openrouter/free"]
+    watch = next(cb for cb in m.callbacks if isinstance(cb, fallback.FallbackWatch))
+    assert watch.model == "z-ai/glm-5.3:free"
+
+
+def test_retired_model_without_valid_reserve_stays(monkeypatch):
+    monkeypatch.setattr(fallback, "_retired", {ULTRA, "z-ai/glm-5.3:free", "openrouter/free"})
+    assert fallback.resolve(ULTRA, RESERVES) == (ULTRA, [])

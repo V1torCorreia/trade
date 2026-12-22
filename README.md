@@ -97,6 +97,28 @@ O modelo de cada tier sai da lista, por isso a mesma lista serve ao quick e ao d
 escolhe um modelo gratuito qualquer, às vezes um pequeno (1-2B), por isso fica em último. Quando uma reserva
 passa a responder, o dashboard mostra uma nota, e outra quando o modelo do `.env` volta.
 
+Ao arrancar, a corrida confirma no catálogo do OpenRouter que os modelos do `.env` (tiers e reservas) ainda
+existem. Um ID desaparecido faria o OpenRouter recusar todos os pedidos (400), por isso sai da corrida: uma
+reserva desaparecida sai da lista, e um modelo de tier desaparecido dá lugar à primeira reserva válida.
+
+### Avisos no telemóvel (ntfy)
+
+Com `NTFY_TOPIC` no `.env` (instala a app [ntfy](https://ntfy.sh) e subscreve o mesmo tópico), a corrida avisa:
+
+| Quando | Prioridade |
+|---|---|
+| Um modelo do `.env` já não existe no OpenRouter | alta |
+| O OpenRouter marcou a retirada de um modelo para os próximos 14 dias | normal |
+| Uma reserva respondeu no lugar de um modelo (primeira vez na corrida) | normal |
+| Uma ação acabou em ERROR por erro do LLM (primeira vez na corrida) | alta |
+
+Os avisos de catálogo trazem os `:free` mais recentes que chamam ferramentas, para escolher o substituto,
+e abrem a lista de modelos grátis do OpenRouter ao tocar. Para testar o tópico:
+
+```bash
+.venv/Scripts/python -m bridge.ntfy "teste"
+```
+
 ## Dashboard
 
 ```bash

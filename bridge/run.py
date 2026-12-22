@@ -31,7 +31,7 @@ from dotenv import load_dotenv
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
 
-from bridge import fallback  # noqa: E402
+from bridge import fallback, model_health  # noqa: E402
 from bridge.broker import PaperBroker  # noqa: E402
 from bridge.companies import same_company  # noqa: E402
 from bridge.live import LiveStatus, live_graph_class  # noqa: E402
@@ -134,6 +134,7 @@ def analyse(tickers, trade_date, analysts, portfolio, ta_overrides, run_dir, liv
         except Exception as exc:
             traceback.print_exc()
             live.event("error", f"{ticker}: {type(exc).__name__}: {exc}")
+            model_health.ticker_failed(ticker, exc)
             signal = "ERROR"
         progress.record(ticker, signal)
         live.finish_ticker(ticker, signal)
@@ -176,7 +177,12 @@ def main(argv=None) -> int:
 
 
 def _guarded(live: LiveStatus, body) -> int:
-    fallback.notify = lambda text: live.event("note", text)
+    def on_fallback(model: str, served: str | None) -> None:
+        live.event("note", fallback.describe(model, served))
+        if served:
+            model_health.reserve_answered(model, served)
+
+    fallback.notify = on_fallback
     try:
         code = body()
     except BaseException as exc:
@@ -230,8 +236,27 @@ def run_scout(broker, scout_cfg, exclude, ta_overrides, run_dir, live: LiveStatu
     return result.picks
 
 
+def check_models(ta_overrides: dict, live: LiveStatus) -> None:
+    """Antes de gastar a corrida: modelos do OpenRouter retirados ou com data de retirada (dashboard + ntfy)."""
+    from tradingagents.default_config import DEFAULT_CONFIG
+
+    live.phase("models", "a confirmar os modelos no catálogo do OpenRouter")
+    try:
+        problems = model_health.check({**DEFAULT_CONFIG, **ta_overrides})
+    except Exception as exc:  # catálogo em baixo, rede: a corrida segue como está
+        print(f"verificação dos modelos falhou ({type(exc).__name__}: {exc})", flush=True)
+        live.event("error", f"verificação dos modelos falhou ({type(exc).__name__}: {exc})")
+        return
+    for p in problems:
+        print(p.text, flush=True)
+        live.event("error" if p.gone else "note", p.text, write=False)
+    live.write()
+
+
 def run(args, cfg, risk, tickers, analysts, signals, trade_date, run_dir, live: LiveStatus,
         resumed: Progress | None = None) -> int:
+    if signals is None:
+        check_models(cfg.get("tradingagents", {}), live)
     live.phase("account", "a ler a conta Alpaca paper")
     broker = PaperBroker()
     equity, cash, holdings, portfolio = broker.snapshot()

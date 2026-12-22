@@ -21,19 +21,12 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+from bridge.model_health import fetch_catalogue, free_tool_models
+
 ROOT = Path(__file__).resolve().parent.parent
-OPENROUTER = "https://openrouter.ai/api/v1"
 TOOL = {"type": "function", "function": {
     "name": "get_price", "description": "Get the latest price for a stock ticker",
     "parameters": {"type": "object", "properties": {"ticker": {"type": "string"}}, "required": ["ticker"]}}}
-
-
-def free_tool_models() -> list[str]:
-    with urllib.request.urlopen(f"{OPENROUTER}/models", timeout=30) as resp:
-        data = json.load(resp)["data"]
-    free = [m for m in data if m["id"].endswith(":free") and "tools" in (m.get("supported_parameters") or [])]
-    free.sort(key=lambda m: -m.get("created", 0))  # mais recentes primeiro
-    return [m["id"] for m in free]
 
 
 def endpoint() -> tuple[str, str]:
@@ -91,7 +84,7 @@ def main(argv=None) -> None:
     elif args.free:
         if "openrouter.ai" not in api:
             raise SystemExit("--free só funciona com o OpenRouter.")
-        models = free_tool_models()
+        models = free_tool_models(fetch_catalogue())
     else:
         models = list(dict.fromkeys(m for m in (os.environ.get("TRADINGAGENTS_QUICK_THINK_LLM"),
                                                  os.environ.get("TRADINGAGENTS_DEEP_THINK_LLM")) if m))
