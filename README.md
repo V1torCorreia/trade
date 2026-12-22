@@ -86,6 +86,17 @@ Antes de uma corrida, confirma que os do `.env` respondem e chamam ferramentas:
 Cada modelo testado gasta uma chamada do limite diário. Põe `TRADINGAGENTS_LLM_MAX_RETRIES=10` no `.env`
 para as corridas aguentarem os 429 passageiros.
 
+Um modelo `:free` também pode cair durante horas (404 "Provider returned error"), e um 404 não é repetido:
+todas as ações acabam em ERROR. Para isso há reservas, tentadas pelo próprio OpenRouter no mesmo pedido:
+
+```bash
+TRADINGAGENTS_LLM_FALLBACKS=z-ai/glm-5.3:free,openrouter/free
+```
+
+O modelo de cada tier sai da lista, por isso a mesma lista serve ao quick e ao deep. O `openrouter/free`
+escolhe um modelo gratuito qualquer, às vezes um pequeno (1-2B), por isso fica em último. Quando uma reserva
+passa a responder, o dashboard mostra uma nota, e outra quando o modelo do `.env` volta.
+
 ## Dashboard
 
 ```bash

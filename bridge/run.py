@@ -31,6 +31,7 @@ from dotenv import load_dotenv
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
 
+from bridge import fallback  # noqa: E402
 from bridge.broker import PaperBroker  # noqa: E402
 from bridge.companies import same_company  # noqa: E402
 from bridge.live import LiveStatus, live_graph_class  # noqa: E402
@@ -40,6 +41,7 @@ from bridge.sizing import RATINGS, Risk, plan_orders  # noqa: E402
 from bridge.throttle import install as install_llm_throttle  # noqa: E402
 
 install_llm_throttle()
+fallback.install()
 
 ANALYSTS = ("market", "social", "news", "fundamentals")
 RUNS = ROOT / "runs"
@@ -174,6 +176,7 @@ def main(argv=None) -> int:
 
 
 def _guarded(live: LiveStatus, body) -> int:
+    fallback.notify = lambda text: live.event("note", text)
     try:
         code = body()
     except BaseException as exc:
