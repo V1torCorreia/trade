@@ -130,7 +130,10 @@ Deixa-o aberto num terminal e corre o `bridge.run` noutro. O dashboard mostra:
 - **Corrida ao vivo**: em que ticker está, a etapa de cada agente (analistas → bull vs bear → trader → risco + PM),
   as ferramentas que chamam, as falas do debate e a decisão final, com atualização a cada 1,5 s.
 - **Resumo da conta**: equity, caixa, investido, P&L não realizado e retorno face ao SPY.
-- **Carteira vs SPY**: retorno acumulado dos últimos 3 meses, com tooltip e vista em tabela.
+- **Carteira vs SPY**: retorno acumulado dos últimos 3 meses, com tooltip e vista em tabela. O SPY (ETF do
+  S&P 500) aparece também **à mesma exposição**: em cada dia só com a fração do equity que a carteira tinha
+  investida, o resto em caixa (`bridge/benchmark.py`). Ficar acima dessa linha mostra que a vantagem vem das
+  ações escolhidas e não de estar mais ou menos investido.
 - **Sinais por dia**: grelha ticker × dia. Clicar num sinal abre o relatório completo dos agentes.
 - **Posições** e **ordens** na Alpaca, e o **histórico de corridas** com os planos, as ordens enviadas e as transcrições.
 

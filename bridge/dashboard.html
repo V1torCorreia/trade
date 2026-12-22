@@ -10,7 +10,7 @@
   --page: #f9f9f7; --surface: #fcfcfb; --surface-2: #f3f2ee;
   --ink: #0b0b0b; --ink-2: #52514e; --muted: #898781;
   --grid: #e1e0d9; --axis: #c3c2b7; --border: rgba(11,11,11,0.10);
-  --s1: #2a78d6; --s2: #eb6834;
+  --s1: #2a78d6; --s2: #eb6834; --s3: #00b894;
   --good: #0ca30c; --good-text: #006300; --warning: #fab219; --serious: #ec835a; --critical: #d03b3b;
   --down-text: #b42b2b;
   --r-buy: #256abf; --r-ow: #86b6ef; --r-hold: #e6e5e0; --r-uw: #f0a09f; --r-sell: #c93a3a;
@@ -22,7 +22,7 @@
     --page: #0d0d0d; --surface: #1a1a19; --surface-2: #232321;
     --ink: #f0efec; --ink-2: #c3c2b7; --muted: #898781;
     --grid: #2c2c2a; --axis: #383835; --border: rgba(255,255,255,0.10);
-    --s1: #3987e5; --s2: #d95926;
+    --s1: #3987e5; --s2: #d95926; --s3: #00a888;
     --good-text: #0ca30c; --down-text: #e66767;
     --r-buy: #3987e5; --r-ow: #1c5cab; --r-hold: #383835; --r-uw: #8f3433; --r-sell: #e66767;
     --r-buy-ink: #0b0b0b; --r-ow-ink: #f0efec; --r-hold-ink: #c3c2b7; --r-uw-ink: #f0efec; --r-sell-ink: #0b0b0b;
@@ -33,7 +33,7 @@
   --page: #0d0d0d; --surface: #1a1a19; --surface-2: #232321;
   --ink: #f0efec; --ink-2: #c3c2b7; --muted: #898781;
   --grid: #2c2c2a; --axis: #383835; --border: rgba(255,255,255,0.10);
-  --s1: #3987e5; --s2: #d95926;
+  --s1: #3987e5; --s2: #d95926; --s3: #00a888;
   --good-text: #0ca30c; --down-text: #e66767;
   --r-buy: #3987e5; --r-ow: #1c5cab; --r-hold: #383835; --r-uw: #8f3433; --r-sell: #e66767;
   --r-buy-ink: #0b0b0b; --r-ow-ink: #f0efec; --r-hold-ink: #c3c2b7; --r-uw-ink: #f0efec; --r-sell-ink: #0b0b0b;
@@ -239,7 +239,7 @@ const svgEl = (tag, attrs = {}) => {
   for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
   return n;
 };
-const replace = (id, ...nodes) => $(id).replaceChildren(...nodes.flat());
+const replace = (id, ...nodes) => $(id).replaceChildren(...nodes.flat().filter(n => n != null));
 const dot = (kind, pulse) => el("span", { class: `dot ${kind || ""} ${pulse ? "pulse" : ""}` });
 
 // ícones de estado (estado nunca só pela cor)
@@ -322,6 +322,9 @@ function renderTiles() {
     tile("Carteira vs SPY", perf ? pct(perf.port.at(-1) - perf.spy.at(-1)) : "—",
       perf ? `carteira ${pct(perf.port.at(-1))} · SPY ${pct(perf.spy.at(-1))}` : "sem histórico ainda",
       perf ? cls(perf.port.at(-1) - perf.spy.at(-1)) : ""),
+    tile("vs SPY à mesma exposição", perf && perf.adj ? pct(perf.port.at(-1) - perf.adj.at(-1)) : "—",
+      perf && perf.adj ? `carteira ${pct(perf.port.at(-1))} · SPY ajustado ${pct(perf.adj.at(-1))}` : "sem histórico ainda",
+      perf && perf.adj ? cls(perf.port.at(-1) - perf.adj.at(-1)) : ""),
   );
   $("tiles").querySelectorAll(".tile").forEach((t, i) => {
     const v = t.querySelector(".value");
@@ -378,10 +381,14 @@ function perfSeries() {
     if (spyBy.has(d)) return spyBy.get(d);
     let v = null; for (const t of spyDates) { if (t <= d) v = spyBy.get(t); else break; } return v;
   };
-  const pts = a.history.map(h => ({ t: h.t, e: h.equity, s: spyAt(h.t) })).filter(p => p.s != null);
+  const bench = new Map((a.benchmark || []).map(b => [b.t, b]));
+  const pts = a.history.map(h => ({ t: h.t, e: h.equity, s: spyAt(h.t), b: bench.get(h.t) })).filter(p => p.s != null);
   if (pts.length < 2) return null;
   const e0 = pts[0].e, s0 = pts[0].s;
-  return { dates: pts.map(p => p.t), port: pts.map(p => p.e / e0 - 1), spy: pts.map(p => p.s / s0 - 1), equity: pts.map(p => p.e) };
+  const adj = pts.every(p => p.b);  // SPY só com a fração investida em cada dia
+  const b0 = adj ? 1 + pts[0].b.ret : 1;
+  return { dates: pts.map(p => p.t), port: pts.map(p => p.e / e0 - 1), spy: pts.map(p => p.s / s0 - 1), equity: pts.map(p => p.e),
+    adj: adj ? pts.map(p => (1 + p.b.ret) / b0 - 1) : null, exposure: adj ? pts.map(p => p.b.exposure) : null };
 }
 
 function niceTicks(min, max, count = 4) {
@@ -389,7 +396,7 @@ function niceTicks(min, max, count = 4) {
   const raw = span / count, mag = Math.pow(10, Math.floor(Math.log10(raw)));
   const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => span / s <= count + 0.5) || mag * 10;
   const ticks = [];
-  for (let v = Math.floor(min / step) * step; v <= max + step * 0.5; v += step) ticks.push(+v.toFixed(10));
+  for (let v = Math.floor(min / step) * step; v <= max + step * 0.5; v += step) ticks.push(+v.toFixed(10) || 0);  // sem -0
   return ticks;
 }
 
@@ -403,22 +410,25 @@ function renderPerf() {
   const series = [
     { name: "Carteira", color: "var(--s1)", values: p.port },
     { name: "SPY", color: "var(--s2)", values: p.spy },
+    ...(p.adj ? [{ name: "SPY à mesma exposição", color: "var(--s3)", values: p.adj }] : []),
   ];
   const box = $("perf");
   const W = Math.max(280, box.clientWidth || 480), H = 260;
   const m = { l: 46, r: 12, t: 10, b: 24 };
-  const all = [...p.port, ...p.spy, 0];
+  const all = [...series.flatMap(s => s.values), 0];
   const ticks = niceTicks(Math.min(...all), Math.max(...all));
   const y0 = ticks[0], y1 = ticks.at(-1);
+  // casas decimais do passo: com marcas de 2,5% em 2,5%, "-2,5%" e não "-3%"
+  const tickDec = ticks.length > 1 ? (String(+((ticks[1] - ticks[0]) * 100).toFixed(6)).split(".")[1] || "").length : 0;
   const X = (i) => m.l + (i / (p.dates.length - 1)) * (W - m.l - m.r);
   const Y = (v) => m.t + (1 - (v - y0) / (y1 - y0 || 1)) * (H - m.t - m.b);
 
   const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", tabindex: 0,
-    "aria-label": `Retorno acumulado: carteira ${pct(p.port.at(-1))}, SPY ${pct(p.spy.at(-1))}. Usa as setas para percorrer os dias.` });
+    "aria-label": `Retorno acumulado: ${series.map(s => `${s.name} ${pct(s.values.at(-1))}`).join(", ")}. Usa as setas para percorrer os dias.` });
   for (const t of ticks) {
     svg.append(svgEl("line", { x1: m.l, x2: W - m.r, y1: Y(t), y2: Y(t), stroke: t === 0 ? "var(--axis)" : "var(--grid)", "stroke-width": 1 }));
     const lbl = svgEl("text", { x: m.l - 6, y: Y(t) + 4, "text-anchor": "end", fill: "var(--muted)", "font-size": 11 });
-    lbl.textContent = pct(t, Math.abs(y1 - y0) < 0.05 ? 1 : 0); svg.append(lbl);
+    lbl.textContent = pct(t, tickDec); svg.append(lbl);
   }
   const nx = Math.min(5, p.dates.length);
   for (let k = 0; k < nx; k++) {
@@ -444,6 +454,7 @@ function renderPerf() {
     if (cx == null) { const r = svg.getBoundingClientRect(); cx = r.left + X(i) * r.width / W; cy = r.top + 20; }
     showTip(cx, cy, new Date(p.dates[i]).toLocaleDateString("pt-PT"), [
       ...series.map(s => ({ color: s.color, value: pct(s.values[i]), name: s.name })),
+      ...(p.exposure ? [{ value: pct(p.exposure[i], 0).replace("+", ""), name: "investido" }] : []),
       { value: money(p.equity[i]), name: "equity" }]);
   };
   const hide = () => { cross.setAttribute("visibility", "hidden"); marks.forEach(mk => mk.setAttribute("visibility", "hidden")); hideTip(); };
@@ -466,10 +477,16 @@ function renderPerf() {
   const table = el("details", {}, el("summary", { text: "Ver tabela" }),
     el("div", { class: "table-wrap", style: "max-height:220px;overflow:auto" }, el("table", {},
       el("thead", {}, el("tr", {}, el("th", { text: "Dia" }), el("th", { class: "num", text: "Equity" }),
-        el("th", { class: "num", text: "Carteira" }), el("th", { class: "num", text: "SPY" }))),
+        el("th", { class: "num", text: "Carteira" }), el("th", { class: "num", text: "SPY" }),
+        p.adj ? el("th", { class: "num", text: "SPY ajust." }) : null, p.adj ? el("th", { class: "num", text: "Investido" }) : null)),
       el("tbody", {}, p.dates.map((d, i) => el("tr", {}, el("td", { text: d }), el("td", { class: "num", text: money(p.equity[i]) }),
-        el("td", { class: "num", text: pct(p.port[i]) }), el("td", { class: "num", text: pct(p.spy[i]) })))))));
-  replace("perf", legend, el("div", { class: "chart" }, svg), table);
+        el("td", { class: "num", text: pct(p.port[i]) }), el("td", { class: "num", text: pct(p.spy[i]) }),
+        p.adj ? el("td", { class: "num", text: pct(p.adj[i]) }) : null,
+        p.adj ? el("td", { class: "num", text: pct(p.exposure[i], 0).replace("+", "") }) : null))))));
+  const note = p.adj ? el("div", { class: "sub", style: "margin-top:6px",
+    text: "SPY à mesma exposição: o SPY só com a parte do equity que a carteira tinha investida em cada dia, o resto em caixa. "
+      + "Acima desta linha, a vantagem vem das ações escolhidas e não de estar mais ou menos investido." }) : null;
+  replace("perf", legend, el("div", { class: "chart" }, svg), note, table);
 }
 
 // ---------------- grelha de sinais ----------------

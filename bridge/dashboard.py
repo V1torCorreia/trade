@@ -22,6 +22,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 from dotenv import load_dotenv
 
+from bridge.benchmark import adjusted_spy, daily_exposure, trading_day
 from bridge.live import run_is_dead
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -111,6 +112,7 @@ class AccountCache:
             return self._data
 
     def _fetch(self) -> dict:
+        from alpaca.common.enums import Sort
         from alpaca.data.enums import DataFeed
         from alpaca.data.requests import StockBarsRequest
         from alpaca.data.timeframe import TimeFrame
@@ -130,16 +132,27 @@ class AccountCache:
         hist = t.get_portfolio_history(GetPortfolioHistoryRequest(period="3M", timeframe="1D"))
 
         history = [
-            {"t": datetime.fromtimestamp(ts, UTC).date().isoformat(), "equity": eq}
+            {"t": trading_day(datetime.fromtimestamp(ts, UTC)), "equity": eq}
             for ts, eq in zip(hist.timestamp or [], hist.equity or [], strict=False)
             if eq  # contas novas trazem zeros antes do primeiro depósito
         ]
-        spy = []
+        spy, benchmark = [], []
         if history:
             start = datetime.fromisoformat(history[0]["t"]).replace(tzinfo=UTC) - timedelta(days=5)
             bars = d.get_stock_bars(StockBarsRequest(symbol_or_symbols="SPY", timeframe=TimeFrame.Day,
                                                      start=start, feed=DataFeed.IEX))
             spy = [{"t": b.timestamp.date().isoformat(), "c": b.close} for b in bars.data.get("SPY", [])]
+            # Todas as execuções desde o início do histórico, para saber quanto estava investido em cada dia.
+            fills, after = [], start
+            while True:
+                page = t.get_orders(filter=GetOrdersRequest(status=QueryOrderStatus.CLOSED, limit=500,
+                                                            direction=Sort.ASC, after=after))
+                fills += [{"t": trading_day(o.filled_at), "side": str(_v(o.side)), "qty": _f(o.filled_qty),
+                           "price": _f(o.filled_avg_price)} for o in page if o.filled_at and _f(o.filled_qty)]
+                if len(page) < 500:
+                    break
+                after = page[-1].submitted_at
+            benchmark = adjusted_spy(history, spy, daily_exposure(history, fills, _f(acct.cash)))
 
         return {
             "fetched": datetime.now().isoformat(timespec="seconds"),
@@ -164,6 +177,7 @@ class AccountCache:
             ],
             "history": history,
             "spy": spy,
+            "benchmark": benchmark,
         }
 
 
