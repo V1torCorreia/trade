@@ -187,3 +187,7 @@ and never go past `max_invested_pct` of total exposure.
 ```bash
 .venv/Scripts/python -m pytest tests
 ```
+
+## License
+
+[MIT](LICENSE). TradingAgents is a separate project by Tauric Research, under its own Apache 2.0 license.
