@@ -1,8 +1,14 @@
-# Block for your Caddyfile. The dashboard has no login of its own and shows the account, the positions
-# and the agents' transcripts: don't expose it without basic_auth (or keep it behind a VPN/Tailscale).
+# Block for your Caddyfile (/etc/caddy/Caddyfile). The dashboard has no login of its own and shows the account,
+# the positions and the agents' transcripts: don't expose it without basic_auth (or keep it behind a VPN/Tailscale).
 #
-# Password hash:  caddy hash-password --plaintext 'your-password'
-# Then:           sudo systemctl reload caddy
+# 1. Open ports 80 and 443 to the VM: Caddy needs them to get the HTTPS certificate by itself.
+#    Without HTTPS the password travels unencrypted, so don't use a plain ":8099" style address.
+# 2. Password hash: caddy hash-password        (asks for the password, so it stays out of the shell history)
+# 3. Check, then apply:
+#      sudo caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile
+#      sudo systemctl reload caddy
+# 4. From another machine, this must answer 401:  curl -I https://trade.example.com/
+#
 # (Caddy < 2.8 calls it "basicauth".)
 
 trade.example.com {
