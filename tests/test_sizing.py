@@ -23,7 +23,7 @@ def test_buy_trims_position_above_cap():
 
 def test_overweight_never_reduces():
     plan = plan_orders(100_000, 50_000, {"AAPL": Holding(40, 200)}, {"AAPL": "Overweight"}, RISK)
-    assert plan.orders == []  # 8000 já está acima de 50% de 10000
+    assert plan.orders == []  # 8000 is already above 50% of 10000
 
 
 def test_overweight_tops_up_to_half_cap():
@@ -55,13 +55,13 @@ def test_hold_and_review_do_nothing():
 
 
 def test_buys_scaled_to_cash_budget():
-    # cash 15000, buffer 5000 -> orçamento 10000 para dois Buy de 10000
+    # cash 15000, buffer 5000 -> budget 10000 for two Buys of 10000
     plan = plan_orders(100_000, 15_000, {}, {"A": "Buy", "B": "Buy"}, RISK)
     assert sum(o.notional for o in plan.orders) == pytest.approx(10_000, abs=0.02)
 
 
 def test_exposure_cap():
-    # 55000 investidos, teto 60000 -> só 5000 de compras
+    # 55000 invested, cap 60000 -> only 5000 of buys
     holdings = {f"H{i}": Holding(1, 5500) for i in range(10)}
     plan = plan_orders(100_000, 45_000, holdings, {"NEW": "Buy"}, RISK)
     assert by_symbol(plan)["NEW"].notional == pytest.approx(5000, abs=0.02)

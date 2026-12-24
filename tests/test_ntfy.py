@@ -8,7 +8,7 @@ from bridge import ntfy
 
 @pytest.fixture
 def posts(monkeypatch):
-    """Apanha o que seria publicado, sem rede."""
+    """Captures what would be published, without network."""
     sent = []
 
     class Response:
@@ -35,11 +35,11 @@ def test_without_topic_nothing_is_sent(posts):
 
 
 def test_publishes_json_to_server_root(posts, monkeypatch):
-    monkeypatch.setenv("NTFY_TOPIC", "meu-topico")
-    assert ntfy.send("Modelo LLM a substituir", "já não existe", priority=4, tags=["warning"])
+    monkeypatch.setenv("NTFY_TOPIC", "my-topic")
+    assert ntfy.send("LLM model needs replacing", "no longer exists", priority=4, tags=["warning"])
     [post] = posts
     assert post["url"] == "https://ntfy.sh"
-    assert post["body"] == {"topic": "meu-topico", "title": "Modelo LLM a substituir", "message": "já não existe",
+    assert post["body"] == {"topic": "my-topic", "title": "LLM model needs replacing", "message": "no longer exists",
                             "priority": 4, "tags": ["warning"]}
     assert "Authorization" not in post["headers"]
 
@@ -63,7 +63,7 @@ def test_once_sends_each_key_once(posts, monkeypatch):
     monkeypatch.setenv("NTFY_TOPIC", "t")
     assert ntfy.once("k", "t", "1")
     assert not ntfy.once("k", "t", "2")
-    assert ntfy.once("outra", "t", "3")
+    assert ntfy.once("other", "t", "3")
     assert [p["body"]["message"] for p in posts] == ["1", "3"]
 
 
@@ -71,8 +71,8 @@ def test_send_failure_never_raises(monkeypatch, capsys):
     monkeypatch.setenv("NTFY_TOPIC", "t")
 
     def down(req, timeout):
-        raise urllib.error.URLError("sem rede")
+        raise urllib.error.URLError("no network")
 
     monkeypatch.setattr(ntfy.urllib.request, "urlopen", down)
-    assert not ntfy.send("Título", "m")
-    assert "aviso não enviado" in capsys.readouterr().err
+    assert not ntfy.send("Title", "m")
+    assert "alert not sent" in capsys.readouterr().err

@@ -16,7 +16,7 @@ def result(model):
     return LLMResult(generations=[[ChatGeneration(message=AIMessage(""))]], llm_output={"model_name": model})
 
 
-# configuração ---------------------------------------------------------------------
+# configuration --------------------------------------------------------------------
 
 def test_list_comes_from_env_trimmed_and_deduped(monkeypatch):
     monkeypatch.setenv("TRADINGAGENTS_LLM_FALLBACKS", " z-ai/glm-5.3:free , openrouter/free,,openrouter/free")
@@ -56,7 +56,7 @@ def test_attach_ignores_other_providers():
     assert m.extra_body is None and not m.callbacks
 
 
-# quem respondeu ---------------------------------------------------------------------
+# who answered -----------------------------------------------------------------------
 
 def test_dated_variant_of_the_same_model_is_not_a_fallback():
     assert fallback.same_model(ULTRA, ULTRA)
@@ -72,8 +72,8 @@ def test_watch_notifies_only_on_changes(monkeypatch):
     for served in [ULTRA, "z-ai/glm-5.3:free", "liquid/lfm-3-1.7b:free", "z-ai/glm-5.3:free", ULTRA, ULTRA]:
         watch.on_llm_end(result(served))
     assert notes == [(ULTRA, "z-ai/glm-5.3:free"), (ULTRA, None)]
-    assert fallback.describe(*notes[0]) == f"{ULTRA} falhou; respondeu a reserva z-ai/glm-5.3:free"
-    assert fallback.describe(*notes[1]) == f"{ULTRA} voltou a responder"
+    assert fallback.describe(*notes[0]) == f"{ULTRA} failed; the reserve z-ai/glm-5.3:free answered"
+    assert fallback.describe(*notes[1]) == f"{ULTRA} is answering again"
 
 
 def test_watch_reads_model_from_message_when_llm_output_is_empty(monkeypatch):
@@ -84,10 +84,10 @@ def test_watch_reads_model_from_message_when_llm_output_is_empty(monkeypatch):
     assert notes == [(ULTRA, "z-ai/glm-5.3:free")]
 
 
-# modelos retirados do OpenRouter ------------------------------------------------------
+# models retired from OpenRouter ------------------------------------------------------
 
 def test_retired_reserve_leaves_the_list(monkeypatch):
-    # um ID inexistente em `models` faz o OpenRouter recusar o pedido inteiro (400)
+    # a missing ID in `models` makes OpenRouter reject the whole request (400)
     monkeypatch.setattr(fallback, "_retired", {"z-ai/glm-5.3:free"})
     m = llm()
     fallback.attach(m, RESERVES)

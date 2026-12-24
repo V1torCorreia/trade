@@ -1,17 +1,17 @@
-"""Modelos de reserva no OpenRouter (TRADINGAGENTS_LLM_FALLBACKS no .env, IDs separados por vírgulas).
+"""Reserve models on OpenRouter (TRADINGAGENTS_LLM_FALLBACKS in .env, comma-separated IDs).
 
-Os modelos :free caem sem aviso (404 "Provider returned error", 429, 5xx) e o cliente não repete um 404:
-se a queda durar a corrida, todas as ações acabam em ERROR. Com a variável, cada pedido leva a lista no
-parâmetro `models` do OpenRouter, que tenta primeiro o modelo do .env e, se este devolver um erro qualquer,
-as reservas pela ordem dada, dentro do mesmo pedido. O modelo de cada tier sai da lista, por isso a mesma
-lista serve ao quick e ao deep.
+The :free models go down without warning (404 "Provider returned error", 429, 5xx) and the client doesn't retry a 404:
+if the outage lasts the whole run, every stock ends in ERROR. With the variable set, each request carries the list in
+OpenRouter's `models` parameter, which tries the .env model first and, if it returns any error,
+the reserves in the given order, within the same request. Each tier's own model is dropped from the list, so the same
+list serves both quick and deep.
 
-Um ID que já não exista no OpenRouter faz o pedido inteiro falhar com 400, mesmo que o modelo pedido esteja
-bem. A corrida confirma os IDs no catálogo ao arrancar e passa os desaparecidos a `retire`: saem das reservas,
-e um modelo de tier desaparecido dá lugar à primeira reserva válida.
+An ID that no longer exists on OpenRouter makes the whole request fail with 400, even when the requested model is
+fine. The run checks the IDs against the catalogue at start-up and passes the missing ones to `retire`: they leave the
+reserves, and a missing tier model is replaced by the first valid reserve.
 
-Só vale para pedidos ao OpenRouter; sem a variável, nada muda. Quando uma reserva passa a responder no lugar
-do modelo pedido, e quando este volta, `notify(modelo, quem_respondeu)` é chamado (None quando volta).
+Only applies to requests to OpenRouter; without the variable, nothing changes. When a reserve starts answering in place
+of the requested model, and when that model comes back, `notify(model, served_by)` is called (None when it comes back).
 """
 
 from __future__ import annotations
@@ -27,10 +27,10 @@ OPENROUTER_HOST = "openrouter.ai"
 
 
 def describe(model: str, served: str | None) -> str:
-    return f"{model} falhou; respondeu a reserva {served}" if served else f"{model} voltou a responder"
+    return f"{model} failed; the reserve {served} answered" if served else f"{model} is answering again"
 
 
-# A corrida troca isto (dashboard + ntfy); fora dela vai para o stdout.
+# The run replaces this (dashboard + ntfy); outside a run it goes to stdout.
 notify: Callable[[str, str | None], None] = lambda model, served: print(describe(model, served))
 
 _installed = False
@@ -43,12 +43,12 @@ def configured() -> list[str]:
 
 
 def retire(models: Iterable[str]) -> None:
-    """Marca IDs que já não existem no OpenRouter; vale para os clientes criados daqui em diante."""
+    """Marks IDs that no longer exist on OpenRouter; applies to clients created from now on."""
     _retired.update(models)
 
 
 def resolve(model: str, models: list[str]) -> tuple[str, list[str]]:
-    """(modelo a pedir, reservas) sem os IDs retirados."""
+    """(model to request, reserves) without the retired IDs."""
     valid = [m for m in models if m not in _retired]
     if model in _retired and valid:
         model = valid[0]
@@ -56,7 +56,7 @@ def resolve(model: str, models: list[str]) -> tuple[str, list[str]]:
 
 
 def same_model(requested: str, served: str) -> bool:
-    """O OpenRouter pode responder com a versão datada do ID pedido (modelo-20260604:free)."""
+    """OpenRouter may answer with the dated version of the requested ID (model-20260604:free)."""
     req, srv = requested.split(":")[0], served.split(":")[0]
     return srv == req or srv.startswith(req + "-")
 
@@ -70,7 +70,7 @@ def served_model(response: Any) -> str | None:
 
 
 class FallbackWatch(BaseCallbackHandler):
-    """Avisa quando quem respondeu deixa de ser (ou volta a ser) o modelo pedido; não a cada chamada."""
+    """Notifies when the model that answered stops being (or becomes again) the requested one; not on every call."""
 
     def __init__(self, model: str):
         self.model = model
@@ -90,7 +90,7 @@ class FallbackWatch(BaseCallbackHandler):
 
 
 def attach(llm: Any, models: list[str]) -> bool:
-    """Põe as reservas num ChatOpenAI que fale com o OpenRouter; devolve se pôs."""
+    """Adds the reserves to a ChatOpenAI that talks to OpenRouter; returns whether it did."""
     if OPENROUTER_HOST not in (getattr(llm, "openai_api_base", None) or ""):
         return False
     llm.model_name, reserve = resolve(llm.model_name, models)
@@ -106,7 +106,7 @@ def attach(llm: Any, models: list[str]) -> bool:
 
 
 def install() -> list[str]:
-    """Liga as reservas se TRADINGAGENTS_LLM_FALLBACKS estiver definido; devolve a lista (vazia = desligado)."""
+    """Turns the reserves on if TRADINGAGENTS_LLM_FALLBACKS is set; returns the list (empty = off)."""
     global _installed
     models = configured()
     if not models or _installed:
@@ -128,7 +128,7 @@ def install() -> list[str]:
         client.get_llm = get_llm_with_fallbacks
         return client
 
-    # Como no throttle: create_tier_client (grafo e scout) chama o create_llm_client do módulo factory.
+    # As in throttle: create_tier_client (graph and scout) calls the factory module's create_llm_client.
     factory.create_llm_client = create_llm_client
     _installed = True
     return models

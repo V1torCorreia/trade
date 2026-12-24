@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -73,7 +73,7 @@ button:hover { background: var(--surface-2); }
 .empty { color: var(--ink-2); padding: 18px 0; text-align: center; font-size: 13px; }
 .error-box { color: var(--ink); background: var(--surface-2); border-left: 3px solid var(--critical);
   padding: 10px 12px; border-radius: 6px; font-size: 13px; }
-/* corrida ao vivo */
+/* live run */
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
 .chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 8px;
   background: var(--surface-2); font-size: 12.5px; }
@@ -94,7 +94,7 @@ button:hover { background: var(--surface-2); }
 .feed .text { overflow-wrap: anywhere; }
 .feed .kind-decision .text, .feed .kind-order .text, .feed .kind-scout .text { font-weight: 600; }
 .feed .kind-error .text { color: var(--down-text); }
-/* tabelas */
+/* tables */
 .table-wrap { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; font-size: 13px; }
 th { text-align: left; font-weight: 500; color: var(--ink-2); font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--axis); white-space: nowrap; }
@@ -102,7 +102,7 @@ td { padding: 7px 8px; border-bottom: 1px solid var(--grid); white-space: nowrap
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .status { display: inline-flex; align-items: center; gap: 5px; }
 .status svg { flex: none; }
-/* gráfico */
+/* chart */
 .chart { position: relative; }
 .chart svg { display: block; width: 100%; height: 260px; overflow: visible; }
 .chart svg:focus { outline: 2px solid var(--s1); outline-offset: 4px; border-radius: 4px; }
@@ -117,7 +117,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .tooltip .row strong { font-variant-numeric: tabular-nums; }
 .tooltip .row .nm { color: var(--ink-2); }
 details summary { cursor: pointer; color: var(--ink-2); font-size: 12.5px; margin-top: 8px; }
-/* grelha de sinais */
+/* signal grid */
 .signals td.cell { padding: 2px; }
 .signals th.day { text-align: center; }
 .sig { display: block; width: 100%; min-width: 40px; text-align: center; border-radius: 4px; padding: 4px 0;
@@ -132,7 +132,7 @@ a.sig:hover, a.sig:focus { outline: 2px solid var(--ink); outline-offset: 1px; }
   background-image: repeating-linear-gradient(45deg, transparent 0 4px, var(--grid) 4px 5px); }
 .sig-legend { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .sig-legend .sig { width: auto; padding: 3px 8px; min-width: 0; }
-/* corridas */
+/* runs */
 .run { border-top: 1px solid var(--grid); padding: 10px 0; }
 .run:first-of-type { border-top: 0; }
 .run-head { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; }
@@ -147,49 +147,49 @@ footer { margin-top: 18px; color: var(--muted); font-size: 12px; }
 <div class="wrap">
   <header>
     <h1>Trading Desk</h1>
-    <span class="pill" id="market"><span class="dot"></span><span>mercado: …</span></span>
-    <span class="pill" id="runpill"><span class="dot"></span><span>sem corrida</span></span>
+    <span class="pill" id="market"><span class="dot"></span><span>market: …</span></span>
+    <span class="pill" id="runpill"><span class="dot"></span><span>no run</span></span>
     <span class="spacer"></span>
     <span class="sub" id="updated"></span>
-    <button id="refresh" type="button">Atualizar</button>
-    <button id="theme" type="button" aria-label="Mudar tema">Tema</button>
+    <button id="refresh" type="button">Refresh</button>
+    <button id="theme" type="button" aria-label="Toggle theme">Theme</button>
   </header>
 
   <div id="account-error"></div>
-  <section class="tiles" id="tiles" aria-label="Resumo da conta"></section>
+  <section class="tiles" id="tiles" aria-label="Account summary"></section>
 
   <div class="grid">
     <section class="card span-7" aria-labelledby="live-h">
-      <div class="card-head"><h2 id="live-h">Corrida</h2><span class="sub" id="live-sub"></span></div>
+      <div class="card-head"><h2 id="live-h">Run</h2><span class="sub" id="live-sub"></span></div>
       <div id="live"></div>
     </section>
 
     <section class="card span-5" aria-labelledby="perf-h">
-      <div class="card-head"><h2 id="perf-h">Carteira vs SPY</h2><span class="sub">retorno acumulado, 3 meses</span></div>
+      <div class="card-head"><h2 id="perf-h">Portfolio vs SPY</h2><span class="sub">cumulative return, 3 months</span></div>
       <div id="perf"></div>
     </section>
 
     <section class="card span-12" aria-labelledby="sig-h">
-      <div class="card-head"><h2 id="sig-h">Sinais por dia</h2><span class="sub">clica num sinal para abrir o relatório dos agentes</span></div>
+      <div class="card-head"><h2 id="sig-h">Signals by day</h2><span class="sub">click a signal to open the agents' report</span></div>
       <div id="signals"></div>
     </section>
 
     <section class="card span-7 wide-only" aria-labelledby="pos-h">
-      <div class="card-head"><h2 id="pos-h">Posições</h2></div>
+      <div class="card-head"><h2 id="pos-h">Positions</h2></div>
       <div id="positions"></div>
     </section>
 
     <section class="card span-5 wide-only" aria-labelledby="ord-h">
-      <div class="card-head"><h2 id="ord-h">Ordens na Alpaca</h2><span class="sub">últimas 50</span></div>
+      <div class="card-head"><h2 id="ord-h">Alpaca orders</h2><span class="sub">last 50</span></div>
       <div id="orders"></div>
     </section>
 
     <section class="card span-12" aria-labelledby="runs-h">
-      <div class="card-head"><h2 id="runs-h">Histórico de corridas</h2></div>
+      <div class="card-head"><h2 id="runs-h">Run history</h2></div>
       <div id="runs"></div>
     </section>
   </div>
-  <footer>Conta Alpaca PAPER. Só leitura: este dashboard não envia ordens. Investigação, não aconselhamento financeiro.</footer>
+  <footer>Alpaca PAPER account. Read-only: this dashboard never sends orders. Research, not financial advice.</footer>
 </div>
 <div class="tooltip" id="tooltip" role="status"></div>
 
@@ -198,28 +198,28 @@ footer { margin-top: 18px; color: var(--muted); font-size: 12px; }
 const $ = (id) => document.getElementById(id);
 const RATINGS = ["Buy", "Overweight", "Hold", "Underweight", "Sell"];
 const RATING_ABBR = { Buy: "Buy", Overweight: "OW", Hold: "Hold", Underweight: "UW", Sell: "Sell" };
-const RATING_PT = { Buy: "Comprar", Overweight: "Reforçar", Hold: "Manter", Underweight: "Reduzir", Sell: "Vender" };
+const RATING_LABEL = { Buy: "full position", Overweight: "add", Hold: "keep", Underweight: "trim", Sell: "close" };
 const STAGES = [
-  ["market", "Mercado"], ["social", "Sentimento"], ["news", "Notícias"], ["fundamentals", "Fundamentais"],
+  ["market", "Market"], ["social", "Sentiment"], ["news", "News"], ["fundamentals", "Fundamentals"],
   ["research", "Bull vs Bear"], ["trader", "Trader"], ["risk", "Risco + PM"],
 ];
-const TICKER_PT = { running: "a analisar", interrupted: "interrompido", pending: "à espera" };
-const STAGE_PT = { pending: "à espera", running: "a trabalhar", done: "concluído", skip: "não usado" };
-const PHASE_PT = { starting: "a arrancar", models: "a confirmar modelos", account: "a ler a conta", analysing: "agentes a analisar",
-  planning: "a planear ordens", executing: "a enviar ordens", done: "concluída", error: "falhou",
-  interrupted: "interrompida", idle: "sem corrida" };
-const KIND_PT = { tool: "ferramenta", message: "agente", debate: "debate", stage: "etapa", decision: "decisão",
-  order: "ordem", note: "nota", system: "sistema", error: "erro", scout: "scout" };
-const MODE_PT = { "dry-run": "simulação", execute: "com ordens", signals: "sinais manuais" };
+const TICKER_LABEL = { running: "analysing", interrupted: "interrupted", pending: "waiting" };
+const STAGE_LABEL = { pending: "waiting", running: "working", done: "done", skip: "not used" };
+const PHASE_LABEL = { starting: "starting", models: "checking models", scouting: "scouting", account: "reading the account",
+  analysing: "agents analysing", planning: "planning orders", executing: "sending orders", done: "done", error: "failed",
+  interrupted: "interrupted", idle: "no run" };
+const KIND_LABEL = { tool: "tool", message: "agent", debate: "debate", stage: "stage", decision: "decision",
+  order: "order", note: "note", system: "system", error: "error", scout: "scout" };
+const MODE_LABEL = { "dry-run": "dry run", execute: "with orders", signals: "manual signals" };
 
 const state = { account: null, runs: [], live: null };
-const nf = (d = 2) => new Intl.NumberFormat("pt-PT", { minimumFractionDigits: d, maximumFractionDigits: d });
-const money = (x) => x == null ? "—" : nf(2).format(x) + " $";
+const nf = (d = 2) => new Intl.NumberFormat("en-GB", { minimumFractionDigits: d, maximumFractionDigits: d });
+const money = (x) => x == null ? "—" : (x < 0 ? "-$" : "$") + nf(2).format(Math.abs(x));
 const pct = (x, d = 2) => x == null ? "—" : (x > 0 ? "+" : "") + nf(d).format(x * 100) + "%";
-const signed = (x) => x == null ? "—" : (x > 0 ? "+" : "") + nf(2).format(x) + " $";
+const signed = (x) => x == null ? "—" : (x > 0 ? "+" : "") + money(x);
 const cls = (x) => x == null || x === 0 ? "" : x > 0 ? "up" : "down";
-const time = (iso) => iso ? new Date(iso).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "";
-const dt = (iso) => iso ? new Date(iso).toLocaleString("pt-PT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—";
+const time = (iso) => iso ? new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "";
+const dt = (iso) => iso ? new Date(iso).toLocaleString("en-GB", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—";
 const shortDate = (d) => { const [y, m, dd] = d.split("-"); return `${dd}/${m}`; };
 
 function el(tag, attrs = {}, ...children) {
@@ -242,7 +242,7 @@ const svgEl = (tag, attrs = {}) => {
 const replace = (id, ...nodes) => $(id).replaceChildren(...nodes.flat().filter(n => n != null));
 const dot = (kind, pulse) => el("span", { class: `dot ${kind || ""} ${pulse ? "pulse" : ""}` });
 
-// ícones de estado (estado nunca só pela cor)
+// status icons (status is never shown by colour alone)
 function statusIcon(kind) {
   const color = { good: "var(--good)", warn: "var(--warning)", crit: "var(--critical)", serious: "var(--serious)", none: "var(--muted)" }[kind];
   const s = svgEl("svg", { width: 12, height: 12, viewBox: "0 0 12 12", "aria-hidden": "true" });
@@ -254,10 +254,10 @@ function statusIcon(kind) {
 }
 function orderStatus(st) {
   const map = {
-    filled: ["good", "executada"], partially_filled: ["warn", "parcial"], new: ["warn", "nova"],
-    accepted: ["warn", "aceite"], pending_new: ["warn", "pendente"], held: ["warn", "em espera"],
-    canceled: ["none", "cancelada"], expired: ["none", "expirou"], replaced: ["none", "substituída"],
-    rejected: ["crit", "rejeitada"], done_for_day: ["none", "fechada"],
+    filled: ["good", "filled"], partially_filled: ["warn", "partial"], new: ["warn", "new"],
+    accepted: ["warn", "accepted"], pending_new: ["warn", "pending"], held: ["warn", "held"],
+    canceled: ["none", "canceled"], expired: ["none", "expired"], replaced: ["none", "replaced"],
+    rejected: ["crit", "rejected"], done_for_day: ["none", "done for day"],
   };
   const [k, label] = map[st] || ["none", st];
   return el("span", { class: "status" }, statusIcon(k), label);
@@ -279,29 +279,29 @@ function showTip(x, y, title, rows) {
 }
 const hideTip = () => { tip.style.display = "none"; };
 
-// ---------------- cabeçalho e resumo ----------------
+// ---------------- header and summary ----------------
 function renderHeader() {
   const a = state.account;
   if (a && a.clock) {
     const open = a.clock.is_open;
-    const next = open ? `fecha ${dt(a.clock.next_close)}` : `abre ${dt(a.clock.next_open)}`;
-    replace("market", dot(open ? "good" : ""), el("span", { text: `mercado ${open ? "aberto" : "fechado"} · ${next}` }));
+    const next = open ? `closes ${dt(a.clock.next_close)}` : `opens ${dt(a.clock.next_open)}`;
+    replace("market", dot(open ? "good" : ""), el("span", { text: `market ${open ? "open" : "closed"} · ${next}` }));
   }
   const l = state.live || { status: "idle" };
   const running = l.status === "running";
   const kind = running ? "warn" : ["error", "interrupted"].includes(l.status) ? "crit" : l.status === "done" ? "good" : "";
-  const label = running ? `corrida: ${PHASE_PT[l.phase] || l.phase}` :
-    l.status === "idle" ? "sem corrida" : `última corrida ${PHASE_PT[l.status] || l.status} · ${dt(l.updated)}`;
+  const label = running ? `run: ${PHASE_LABEL[l.phase] || l.phase}` :
+    l.status === "idle" ? "no run" : `last run ${PHASE_LABEL[l.status] || l.status} · ${dt(l.updated)}`;
   replace("runpill", dot(kind, running), el("span", { text: label }));
-  $("updated").textContent = a && a.fetched ? `conta lida às ${time(a.fetched)}` : "";
+  $("updated").textContent = a && a.fetched ? `account read at ${time(a.fetched)}` : "";
 }
 
 function renderTiles() {
   const a = state.account;
   if (!a || a.error) {
     replace("account-error", a && a.error ? el("div", { class: "card error-box", style: "margin-bottom:14px" },
-      el("strong", { text: "Sem ligação à Alpaca. " }), a.error,
-      el("div", { class: "sub", text: "Preenche ALPACA_API_KEY e ALPACA_SECRET_KEY no .env (conta paper) e reinicia o dashboard." })) : []);
+      el("strong", { text: "No connection to Alpaca. " }), a.error,
+      el("div", { class: "sub", text: "Fill in ALPACA_API_KEY and ALPACA_SECRET_KEY in .env (paper account) and restart the dashboard." })) : []);
     replace("tiles");
     return;
   }
@@ -315,15 +315,15 @@ function renderTiles() {
     el("div", { class: "label", text: label }), el("div", { class: "value", text: value }),
     delta != null ? el("div", { class: `delta ${dcls || ""}`, text: delta }) : null);
   replace("tiles",
-    tile("Equity", money(acc.equity), day == null ? null : `${signed(day)} hoje (${pct(day / acc.last_equity)})`, cls(day)),
-    tile("Caixa", money(acc.cash), acc.equity ? `${pct(acc.cash / acc.equity, 0).replace("+", "")} do equity` : null),
-    tile("Investido", money(invested), acc.equity ? `${pct(invested / acc.equity, 0).replace("+", "")} do equity · ${a.positions.length} posições` : null),
-    tile("P&L não realizado", signed(upl), null),
-    tile("Carteira vs SPY", perf ? pct(perf.port.at(-1) - perf.spy.at(-1)) : "—",
-      perf ? `carteira ${pct(perf.port.at(-1))} · SPY ${pct(perf.spy.at(-1))}` : "sem histórico ainda",
+    tile("Equity", money(acc.equity), day == null ? null : `${signed(day)} today (${pct(day / acc.last_equity)})`, cls(day)),
+    tile("Cash", money(acc.cash), acc.equity ? `${pct(acc.cash / acc.equity, 0).replace("+", "")} of equity` : null),
+    tile("Invested", money(invested), acc.equity ? `${pct(invested / acc.equity, 0).replace("+", "")} of equity · ${a.positions.length} positions` : null),
+    tile("Unrealized P&L", signed(upl), null),
+    tile("Portfolio vs SPY", perf ? pct(perf.port.at(-1) - perf.spy.at(-1)) : "—",
+      perf ? `portfolio ${pct(perf.port.at(-1))} · SPY ${pct(perf.spy.at(-1))}` : "no history yet",
       perf ? cls(perf.port.at(-1) - perf.spy.at(-1)) : ""),
-    tile("vs SPY à mesma exposição", perf && perf.adj ? pct(perf.port.at(-1) - perf.adj.at(-1)) : "—",
-      perf && perf.adj ? `carteira ${pct(perf.port.at(-1))} · SPY ajustado ${pct(perf.adj.at(-1))}` : "sem histórico ainda",
+    tile("vs SPY at the same exposure", perf && perf.adj ? pct(perf.port.at(-1) - perf.adj.at(-1)) : "—",
+      perf && perf.adj ? `portfolio ${pct(perf.port.at(-1))} · adjusted SPY ${pct(perf.adj.at(-1))}` : "no history yet",
       perf && perf.adj ? cls(perf.port.at(-1) - perf.adj.at(-1)) : ""),
   );
   $("tiles").querySelectorAll(".tile").forEach((t, i) => {
@@ -332,16 +332,16 @@ function renderTiles() {
   });
 }
 
-// ---------------- corrida ao vivo ----------------
+// ---------------- live run ----------------
 function renderLive() {
   const l = state.live;
   if (!l || l.status === "idle") {
     $("live-sub").textContent = "";
-    replace("live", el("div", { class: "empty" }, "Ainda não houve nenhuma corrida. Corre ",
-      el("code", { text: "python -m bridge.run" }), " e acompanha aqui."));
+    replace("live", el("div", { class: "empty" }, "No run yet. Run ",
+      el("code", { text: "python -m bridge.run" }), " and follow it here."));
     return;
   }
-  $("live-sub").textContent = `${l.date} · ${MODE_PT[l.mode] || l.mode} · início ${time(l.started)}`;
+  $("live-sub").textContent = `${l.date} · ${MODE_LABEL[l.mode] || l.mode} · started ${time(l.started)}`;
   const chips = el("div", { class: "chips" }, l.tickers.map(t => {
     const k = t.status === "done" ? "good" : ["error", "interrupted"].includes(t.status) ? "crit"
       : t.status === "running" ? "warn" : "";
@@ -349,21 +349,21 @@ function renderLive() {
       dot(k, t.status === "running"), el("strong", { text: t.symbol }),
       t.signal ? el("span", { class: RATINGS.includes(t.signal) ? `sig ${t.signal}` : "sig other",
         style: "padding:0 6px;display:inline-block;width:auto;min-width:0", text: RATING_ABBR[t.signal] || t.signal })
-        : el("span", { class: "muted", text: TICKER_PT[t.status] || "à espera" }));
+        : el("span", { class: "muted", text: TICKER_LABEL[t.status] || "waiting" }));
   }));
   const parts = [chips];
   if (l.current && l.stages && Object.keys(l.stages).length) {
-    parts.push(el("div", { class: "pipeline", "aria-label": `Etapas de ${l.current}` }, STAGES.map(([key, name]) => {
+    parts.push(el("div", { class: "pipeline", "aria-label": `Stages of ${l.current}` }, STAGES.map(([key, name]) => {
       const st = l.stages[key] || "pending";
       const k = st === "done" ? "good" : st === "running" ? "warn" : "";
       return el("div", { class: `stage ${st}` }, el("div", { class: "name", text: name }),
-        el("div", { class: "st" }, dot(k, st === "running"), STAGE_PT[st] || st));
+        el("div", { class: "st" }, dot(k, st === "running"), STAGE_LABEL[st] || st));
     })));
   }
   if (l.error) parts.push(el("div", { class: "error-box", style: "margin-bottom:10px", text: l.error }));
   const feed = el("ul", { class: "feed", "aria-live": "polite" }, [...(l.feed || [])].reverse().map(e =>
     el("li", { class: `kind-${e.kind}` }, el("span", { class: "time", text: time(e.t) }),
-      el("span", { class: "sym", text: e.symbol || "" }), el("span", { class: "kind", text: KIND_PT[e.kind] || e.kind }),
+      el("span", { class: "sym", text: e.symbol || "" }), el("span", { class: "kind", text: KIND_LABEL[e.kind] || e.kind }),
       el("span", { class: "text", text: e.text }))));
   parts.push(feed);
   const prevScroll = $("live").querySelector(".feed")?.scrollTop || 0;
@@ -371,13 +371,13 @@ function renderLive() {
   feed.scrollTop = prevScroll;
 }
 
-// ---------------- gráfico carteira vs SPY ----------------
+// ---------------- portfolio vs SPY chart ----------------
 function perfSeries() {
   const a = state.account;
   if (!a || a.error || !a.history || a.history.length < 2 || !a.spy || !a.spy.length) return null;
   const spyBy = new Map(a.spy.map(b => [b.t, b.c]));
   const spyDates = a.spy.map(b => b.t);
-  const spyAt = (d) => {  // último fecho até essa data
+  const spyAt = (d) => {  // last close up to that date
     if (spyBy.has(d)) return spyBy.get(d);
     let v = null; for (const t of spyDates) { if (t <= d) v = spyBy.get(t); else break; } return v;
   };
@@ -385,7 +385,7 @@ function perfSeries() {
   const pts = a.history.map(h => ({ t: h.t, e: h.equity, s: spyAt(h.t), b: bench.get(h.t) })).filter(p => p.s != null);
   if (pts.length < 2) return null;
   const e0 = pts[0].e, s0 = pts[0].s;
-  const adj = pts.every(p => p.b);  // SPY só com a fração investida em cada dia
+  const adj = pts.every(p => p.b);  // SPY with only the fraction invested each day
   const b0 = adj ? 1 + pts[0].b.ret : 1;
   return { dates: pts.map(p => p.t), port: pts.map(p => p.e / e0 - 1), spy: pts.map(p => p.s / s0 - 1), equity: pts.map(p => p.e),
     adj: adj ? pts.map(p => (1 + p.b.ret) / b0 - 1) : null, exposure: adj ? pts.map(p => p.b.exposure) : null };
@@ -396,7 +396,7 @@ function niceTicks(min, max, count = 4) {
   const raw = span / count, mag = Math.pow(10, Math.floor(Math.log10(raw)));
   const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => span / s <= count + 0.5) || mag * 10;
   const ticks = [];
-  for (let v = Math.floor(min / step) * step; v <= max + step * 0.5; v += step) ticks.push(+v.toFixed(10) || 0);  // sem -0
+  for (let v = Math.floor(min / step) * step; v <= max + step * 0.5; v += step) ticks.push(+v.toFixed(10) || 0);  // no -0
   return ticks;
 }
 
@@ -404,13 +404,13 @@ function renderPerf() {
   const p = perfSeries();
   if (!p) {
     replace("perf", el("div", { class: "empty", text: state.account && !state.account.error
-      ? "Ainda sem histórico suficiente na conta paper (precisa de pelo menos 2 dias)." : "Sem dados da conta." }));
+      ? "Not enough history on the paper account yet (needs at least 2 days)." : "No account data." }));
     return;
   }
   const series = [
-    { name: "Carteira", color: "var(--s1)", values: p.port },
+    { name: "Portfolio", color: "var(--s1)", values: p.port },
     { name: "SPY", color: "var(--s2)", values: p.spy },
-    ...(p.adj ? [{ name: "SPY à mesma exposição", color: "var(--s3)", values: p.adj }] : []),
+    ...(p.adj ? [{ name: "SPY at the same exposure", color: "var(--s3)", values: p.adj }] : []),
   ];
   const box = $("perf");
   const W = Math.max(280, box.clientWidth || 480), H = 260;
@@ -418,13 +418,13 @@ function renderPerf() {
   const all = [...series.flatMap(s => s.values), 0];
   const ticks = niceTicks(Math.min(...all), Math.max(...all));
   const y0 = ticks[0], y1 = ticks.at(-1);
-  // casas decimais do passo: com marcas de 2,5% em 2,5%, "-2,5%" e não "-3%"
+  // decimals of the step: with ticks every 2.5%, "-2.5%" and not "-3%"
   const tickDec = ticks.length > 1 ? (String(+((ticks[1] - ticks[0]) * 100).toFixed(6)).split(".")[1] || "").length : 0;
   const X = (i) => m.l + (i / (p.dates.length - 1)) * (W - m.l - m.r);
   const Y = (v) => m.t + (1 - (v - y0) / (y1 - y0 || 1)) * (H - m.t - m.b);
 
   const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", tabindex: 0,
-    "aria-label": `Retorno acumulado: ${series.map(s => `${s.name} ${pct(s.values.at(-1))}`).join(", ")}. Usa as setas para percorrer os dias.` });
+    "aria-label": `Cumulative return: ${series.map(s => `${s.name} ${pct(s.values.at(-1))}`).join(", ")}. Use the arrow keys to step through the days.` });
   for (const t of ticks) {
     svg.append(svgEl("line", { x1: m.l, x2: W - m.r, y1: Y(t), y2: Y(t), stroke: t === 0 ? "var(--axis)" : "var(--grid)", "stroke-width": 1 }));
     const lbl = svgEl("text", { x: m.l - 6, y: Y(t) + 4, "text-anchor": "end", fill: "var(--muted)", "font-size": 11 });
@@ -452,9 +452,9 @@ function renderPerf() {
     cross.setAttribute("x1", X(i)); cross.setAttribute("x2", X(i)); cross.setAttribute("visibility", "visible");
     series.forEach((s, k) => { marks[k].setAttribute("cx", X(i)); marks[k].setAttribute("cy", Y(s.values[i])); marks[k].setAttribute("visibility", "visible"); });
     if (cx == null) { const r = svg.getBoundingClientRect(); cx = r.left + X(i) * r.width / W; cy = r.top + 20; }
-    showTip(cx, cy, new Date(p.dates[i]).toLocaleDateString("pt-PT"), [
+    showTip(cx, cy, new Date(p.dates[i]).toLocaleDateString("en-GB"), [
       ...series.map(s => ({ color: s.color, value: pct(s.values[i]), name: s.name })),
-      ...(p.exposure ? [{ value: pct(p.exposure[i], 0).replace("+", ""), name: "investido" }] : []),
+      ...(p.exposure ? [{ value: pct(p.exposure[i], 0).replace("+", ""), name: "invested" }] : []),
       { value: money(p.equity[i]), name: "equity" }]);
   };
   const hide = () => { cross.setAttribute("visibility", "hidden"); marks.forEach(mk => mk.setAttribute("visibility", "hidden")); hideTip(); };
@@ -474,27 +474,27 @@ function renderPerf() {
   const legend = el("div", { class: "legend" }, series.map(s =>
     el("span", {}, el("span", { class: "key", style: `background:${s.color}` }),
       el("span", { text: `${s.name} ` }), el("strong", { style: "color:var(--ink)", text: pct(s.values.at(-1)) }))));
-  const table = el("details", {}, el("summary", { text: "Ver tabela" }),
+  const table = el("details", {}, el("summary", { text: "Show table" }),
     el("div", { class: "table-wrap", style: "max-height:220px;overflow:auto" }, el("table", {},
-      el("thead", {}, el("tr", {}, el("th", { text: "Dia" }), el("th", { class: "num", text: "Equity" }),
-        el("th", { class: "num", text: "Carteira" }), el("th", { class: "num", text: "SPY" }),
-        p.adj ? el("th", { class: "num", text: "SPY ajust." }) : null, p.adj ? el("th", { class: "num", text: "Investido" }) : null)),
+      el("thead", {}, el("tr", {}, el("th", { text: "Day" }), el("th", { class: "num", text: "Equity" }),
+        el("th", { class: "num", text: "Portfolio" }), el("th", { class: "num", text: "SPY" }),
+        p.adj ? el("th", { class: "num", text: "Adj. SPY" }) : null, p.adj ? el("th", { class: "num", text: "Invested" }) : null)),
       el("tbody", {}, p.dates.map((d, i) => el("tr", {}, el("td", { text: d }), el("td", { class: "num", text: money(p.equity[i]) }),
         el("td", { class: "num", text: pct(p.port[i]) }), el("td", { class: "num", text: pct(p.spy[i]) }),
         p.adj ? el("td", { class: "num", text: pct(p.adj[i]) }) : null,
         p.adj ? el("td", { class: "num", text: pct(p.exposure[i], 0).replace("+", "") }) : null))))));
   const note = p.adj ? el("div", { class: "sub", style: "margin-top:6px",
-    text: "SPY à mesma exposição: o SPY só com a parte do equity que a carteira tinha investida em cada dia, o resto em caixa. "
-      + "Acima desta linha, a vantagem vem das ações escolhidas e não de estar mais ou menos investido." }) : null;
+    text: "SPY at the same exposure: SPY with only the share of equity the portfolio had invested each day, the rest in cash. "
+      + "Above this line, the edge comes from the stocks picked, not from being more or less invested." }) : null;
   replace("perf", legend, el("div", { class: "chart" }, svg), note, table);
 }
 
-// ---------------- grelha de sinais ----------------
+// ---------------- signal grid ----------------
 function renderSignals() {
-  const runs = [...state.runs].reverse().slice(-20);  // até 20 dias, mais antigo à esquerda
+  const runs = [...state.runs].reverse().slice(-20);  // up to 20 days, oldest on the left
   const tickers = [...new Set(runs.flatMap(r => Object.keys((r.executed || r.plan || {}).signals || {})))].sort();
   if (!runs.length || !tickers.length) {
-    replace("signals", el("div", { class: "empty", text: "Ainda não há sinais. Aparecem aqui depois da primeira corrida." }));
+    replace("signals", el("div", { class: "empty", text: "No signals yet. They show up here after the first run." }));
     return;
   }
   const head = el("tr", {}, el("th", { text: "Ticker" }), runs.map(r => el("th", { class: "day", text: shortDate(r.date) })));
@@ -504,30 +504,30 @@ function renderSignals() {
     if (!sig) return el("td", { class: "cell" }, el("span", { class: "muted", style: "display:block;text-align:center", text: "·" }));
     const known = RATINGS.includes(sig);
     const href = r.reports[t];
-    const label = `${t} em ${r.date}: ${known ? `${sig} (${RATING_PT[sig]})` : sig}`;
+    const label = `${t} on ${r.date}: ${known ? `${sig} (${RATING_LABEL[sig]})` : sig}`;
     const node = el(href ? "a" : "span", { class: `sig ${known ? sig : "other"}`, href, target: href ? "_blank" : null,
       rel: href ? "noopener" : null, "aria-label": label, tabindex: href ? null : 0, text: RATING_ABBR[sig] || sig });
     const target = (r.plan && r.plan.plan && r.plan.plan.targets || {})[t];
-    const info = () => [{ value: known ? sig : sig, name: known ? RATING_PT[sig] : "sem decisão" },
-      ...(target != null ? [{ value: money(target), name: "alvo da posição" }] : []),
-      { value: href ? "clica para abrir" : "sem relatório", name: "" }];
+    const info = () => [{ value: known ? sig : sig, name: known ? RATING_LABEL[sig] : "no decision" },
+      ...(target != null ? [{ value: money(target), name: "position target" }] : []),
+      { value: href ? "click to open" : "no report", name: "" }];
     node.addEventListener("pointermove", (ev) => showTip(ev.clientX, ev.clientY, `${t} · ${r.date}`, info()));
     node.addEventListener("pointerleave", hideTip);
     node.addEventListener("focus", () => { const b = node.getBoundingClientRect(); showTip(b.right, b.bottom, `${t} · ${r.date}`, info()); });
     node.addEventListener("blur", hideTip);
     return el("td", { class: "cell" }, node);
   })));
-  const legend = el("div", { class: "sig-legend", "aria-label": "Legenda dos sinais" },
-    RATINGS.map(r => el("span", { class: `sig ${r}`, text: `${RATING_ABBR[r]} = ${RATING_PT[r]}` })),
-    el("span", { class: "sig other", text: "REVIEW / ERROR = sem decisão, sem ordem" }));
+  const legend = el("div", { class: "sig-legend", "aria-label": "Signal legend" },
+    RATINGS.map(r => el("span", { class: `sig ${r}`, text: `${RATING_ABBR[r]} = ${RATING_LABEL[r]}` })),
+    el("span", { class: "sig other", text: "REVIEW / ERROR = no decision, no order" }));
   replace("signals", el("div", { class: "table-wrap" }, el("table", { class: "signals" }, el("thead", {}, head), el("tbody", {}, rows))), legend);
 }
 
-// ---------------- posições e ordens ----------------
+// ---------------- positions and orders ----------------
 function renderPositions() {
   const a = state.account;
-  if (!a || a.error) return replace("positions", el("div", { class: "empty", text: "Sem dados da conta." }));
-  if (!a.positions.length) return replace("positions", el("div", { class: "empty", text: "Sem posições abertas." }));
+  if (!a || a.error) return replace("positions", el("div", { class: "empty", text: "No account data." }));
+  if (!a.positions.length) return replace("positions", el("div", { class: "empty", text: "No open positions." }));
   const eq = a.account.equity || 1;
   const rows = [...a.positions].sort((x, y) => (y.market_value || 0) - (x.market_value || 0)).map(p =>
     el("tr", {}, el("td", {}, el("strong", { text: p.symbol })),
@@ -539,29 +539,29 @@ function renderPositions() {
       el("td", { class: `num ${cls(p.unrealized_pl)}`, text: `${signed(p.unrealized_pl)} (${pct(p.unrealized_plpc, 1)})` }),
       el("td", { class: `num ${cls(p.change_today)}`, text: pct(p.change_today) })));
   replace("positions", el("div", { class: "table-wrap" }, el("table", {},
-    el("thead", {}, el("tr", {}, ["Ticker", "Qtd.", "Preço médio", "Preço", "Valor", "% equity", "P&L", "Hoje"].map((h, i) =>
+    el("thead", {}, el("tr", {}, ["Ticker", "Qty", "Avg price", "Price", "Value", "% equity", "P&L", "Today"].map((h, i) =>
       el("th", { class: i ? "num" : null, text: h })))), el("tbody", {}, rows))));
 }
 
 function renderOrders() {
   const a = state.account;
-  if (!a || a.error) return replace("orders", el("div", { class: "empty", text: "Sem dados da conta." }));
-  if (!a.orders.length) return replace("orders", el("div", { class: "empty", text: "Ainda não há ordens." }));
+  if (!a || a.error) return replace("orders", el("div", { class: "empty", text: "No account data." }));
+  if (!a.orders.length) return replace("orders", el("div", { class: "empty", text: "No orders yet." }));
   const rows = a.orders.map(o => {
     const size = o.filled_qty ? `${nf(o.filled_qty % 1 ? 4 : 0).format(o.filled_qty)} @ ${money(o.filled_avg_price)}`
-      : o.notional ? money(o.notional) : o.qty ? `${nf(o.qty % 1 ? 4 : 0).format(o.qty)} un.` : "—";
+      : o.notional ? money(o.notional) : o.qty ? `${nf(o.qty % 1 ? 4 : 0).format(o.qty)} sh.` : "—";
     return el("tr", {}, el("td", { class: "muted", text: dt(o.submitted_at) }),
-      el("td", { text: o.side === "buy" ? "Compra" : "Venda" }), el("td", {}, el("strong", { text: o.symbol })),
+      el("td", { text: o.side === "buy" ? "Buy" : "Sell" }), el("td", {}, el("strong", { text: o.symbol })),
       el("td", { class: "num", text: size }), el("td", {}, orderStatus(o.status)));
   });
   replace("orders", el("div", { class: "table-wrap", style: "max-height:360px;overflow:auto" }, el("table", {},
-    el("thead", {}, el("tr", {}, ["Quando", "Lado", "Ticker", "Tamanho", "Estado"].map((h, i) =>
+    el("thead", {}, el("tr", {}, ["When", "Side", "Ticker", "Size", "Status"].map((h, i) =>
       el("th", { class: i === 3 ? "num" : null, text: h })))), el("tbody", {}, rows))));
 }
 
-// ---------------- histórico de corridas ----------------
+// ---------------- run history ----------------
 function renderRuns() {
-  if (!state.runs.length) return replace("runs", el("div", { class: "empty", text: "Sem corridas gravadas em runs/." }));
+  if (!state.runs.length) return replace("runs", el("div", { class: "empty", text: "No runs saved in runs/." }));
   replace("runs", state.runs.slice(0, 15).map(r => {
     const rec = r.executed || r.plan || {};
     const orders = (rec.plan && rec.plan.orders) || [];
@@ -569,20 +569,20 @@ function renderRuns() {
     const sigs = Object.entries(rec.signals || {}).map(([t, s]) => `${t} ${RATING_ABBR[s] || s}`).join(" · ");
     return el("div", { class: "run" },
       el("div", { class: "run-head" }, el("strong", { text: r.date }),
-        el("span", { class: "tag", text: r.executed ? "ordens enviadas" : (MODE_PT[rec.mode] || "simulação") }),
+        el("span", { class: "tag", text: r.executed ? "orders sent" : (MODE_LABEL[rec.mode] || "dry run") }),
         el("span", { class: "sub", text: `equity ${money(rec.equity)} · ${sigs}` })),
       orders.length ? el("ul", {}, orders.map(o => el("li", {},
-        `${o.side === "buy" ? "Compra" : "Venda"} ${o.symbol} ${o.close_all ? "(fecha tudo)" : ""} ~${money(o.notional)} (${o.reason})`,
+        `${o.side === "buy" ? "Buy" : "Sell"} ${o.symbol} ${o.close_all ? "(closes all)" : ""} ~${money(o.notional)} (${o.reason})`,
         results.has(o.symbol) ? el("span", { class: "muted", text: ` → ${results.get(o.symbol)}` }) : null)))
-        : el("div", { class: "sub", style: "margin-top:4px", text: "Sem ordens no plano." }),
+        : el("div", { class: "sub", style: "margin-top:4px", text: "No orders in the plan." }),
       ((rec.plan && rec.plan.notes) || []).length ? el("ul", {}, rec.plan.notes.map(n => el("li", { class: "muted", text: n }))) : null,
       el("div", { class: "links", style: "margin-top:6px" },
-        Object.entries(r.reports).map(([t, href]) => el("a", { href, target: "_blank", rel: "noopener", text: `relatório ${t}` })),
-        Object.entries(r.transcripts).map(([t, href]) => el("a", { href, target: "_blank", rel: "noopener", text: `transcrição ${t}` }))));
+        Object.entries(r.reports).map(([t, href]) => el("a", { href, target: "_blank", rel: "noopener", text: `report ${t}` })),
+        Object.entries(r.transcripts).map(([t, href]) => el("a", { href, target: "_blank", rel: "noopener", text: `transcript ${t}` }))));
   }));
 }
 
-// ---------------- dados ----------------
+// ---------------- data ----------------
 async function getJSON(url) {
   const r = await fetch(url, { cache: "no-store" });
   if (!r.ok) throw new Error(`${url}: ${r.status}`);
@@ -592,7 +592,7 @@ let lastLiveUpdate = null;
 async function loadLive() {
   try {
     const l = await getJSON("/api/live");
-    // o estado conta: o servidor pode passar uma corrida a "interrupted" sem o updated mudar
+    // the status counts too: the server may turn a run "interrupted" without updated changing
     const key = `${l.updated}|${l.status}`;
     const changed = key !== lastLiveUpdate;
     lastLiveUpdate = key;
@@ -600,7 +600,7 @@ async function loadLive() {
     state.live = l;
     if (changed) { renderLive(); renderHeader(); }
     if (finished) { loadRuns(); loadAccount(true); }
-  } catch (e) { /* servidor parado: mantém o que está no ecrã */ }
+  } catch (e) { /* server stopped: keep what is on screen */ }
   setTimeout(loadLive, state.live && state.live.status === "running" ? 1500 : 5000);
 }
 async function loadRuns() {

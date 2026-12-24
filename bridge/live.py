@@ -1,4 +1,4 @@
-"""Estado ao vivo de uma corrida, escrito em runs/live.json para o dashboard ler."""
+"""Live state of a run, written to runs/live.json for the dashboard to read."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-# Etapas por ticker, pela ordem em que o grafo do TradingAgents as percorre.
+# Stages per ticker, in the order the TradingAgents graph goes through them.
 STAGES = ("market", "social", "news", "fundamentals", "research", "trader", "risk")
 REPORT_KEY = {"market_report": "market", "sentiment_report": "social",
               "news_report": "news", "fundamentals_report": "fundamentals"}
@@ -19,7 +19,7 @@ FEED_SIZE = 80
 
 
 def _boot_id() -> str | None:
-    """Muda a cada arranque da máquina (Linux); serve para saber que houve reboot desde a corrida."""
+    """Changes on every boot of the machine (Linux); tells whether there was a reboot since the run."""
     try:
         return Path("/proc/sys/kernel/random/boot_id").read_text().strip()
     except OSError:
@@ -27,22 +27,22 @@ def _boot_id() -> str | None:
 
 
 def _start_ticks(pid: int) -> int | None:
-    """Instante de arranque do processo (Linux, em ticks desde o boot); distingue um PID reaproveitado."""
+    """When the process started (Linux, in ticks since boot); tells a reused PID apart."""
     try:
         stat = Path(f"/proc/{pid}/stat").read_text()
-        return int(stat.rsplit(")", 1)[1].split()[19])  # campo 22; o nome entre () pode ter espaços
+        return int(stat.rsplit(")", 1)[1].split()[19])  # field 22; the name in () may contain spaces
     except (OSError, ValueError, IndexError):
         return None
 
 
 def process_identity() -> dict:
-    """O que é preciso para, mais tarde, saber se este processo ainda está vivo."""
+    """What is needed to tell, later on, whether this process is still alive."""
     pid = os.getpid()
     return {"pid": pid, "host": socket.gethostname(), "boot_id": _boot_id(), "pid_start": _start_ticks(pid)}
 
 
 def _pid_alive(pid: int) -> bool:
-    if sys.platform == "win32":  # os.kill(pid, 0) no Windows MATA o processo
+    if sys.platform == "win32":  # on Windows os.kill(pid, 0) KILLS the process
         import ctypes
         kernel32 = ctypes.windll.kernel32
         handle = kernel32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
@@ -62,17 +62,17 @@ def _pid_alive(pid: int) -> bool:
 
 
 def run_is_dead(info: dict) -> bool | None:
-    """True se o processo que escreveu `info` (pid/host/boot_id) já não existe; None se não dá para saber."""
+    """True if the process that wrote `info` (pid/host/boot_id) no longer exists; None if it can't be told."""
     pid = info.get("pid")
     if not pid or info.get("host") != socket.gethostname():
         return None
     boot = _boot_id()
     if info.get("boot_id") and boot and info["boot_id"] != boot:
-        return True  # a máquina reiniciou desde então
+        return True  # the machine has rebooted since
     if not _pid_alive(int(pid)):
         return True
     started = info.get("pid_start")
-    return started is not None and _start_ticks(int(pid)) != started  # outro programa com o mesmo PID
+    return started is not None and _start_ticks(int(pid)) != started  # another program with the same PID
 
 
 def _now() -> str:
@@ -100,13 +100,13 @@ class LiveStatus:
         }
         self.write()
 
-    # escrita ---------------------------------------------------------------
+    # writing ---------------------------------------------------------------
     def write(self) -> None:
         with self._lock:
             self.data["updated"] = _now()
             tmp = self.path.with_suffix(".tmp")
             tmp.write_text(json.dumps(self.data, ensure_ascii=False), encoding="utf-8")
-            for _ in range(20):  # no Windows o replace falha se o servidor estiver a ler
+            for _ in range(20):  # on Windows replace fails while the server is reading
                 try:
                     os.replace(tmp, self.path)
                     return
@@ -130,16 +130,16 @@ class LiveStatus:
         return next(t for t in self.data["tickers"] if t["symbol"] == symbol)
 
     def set_tickers(self, tickers: list[str]) -> None:
-        """Substitui a lista (depois de juntar posições abertas e o scout), mantendo o estado dos que já lá estavam."""
+        """Replaces the list (after adding open positions and the scout), keeping the state of those already in it."""
         old = {t["symbol"]: t for t in self.data["tickers"]}
         self.data["tickers"] = [old.get(s) or {"symbol": s, "status": "pending", "signal": None} for s in tickers]
         self.write()
 
-    # ciclo de vida por ticker -----------------------------------------------
+    # per-ticker lifecycle ---------------------------------------------------
     def restore_ticker(self, symbol: str, signal: str) -> None:
-        """Ticker já analisado numa corrida anterior (retomada): mostra o sinal sem correr os agentes."""
+        """Ticker already analysed in an earlier (resumed) run: shows the signal without running the agents."""
         self._ticker(symbol).update(status="done", signal=signal, resumed=True)
-        self.event("decision", f"{symbol}: {signal} (da corrida interrompida, não repetido)", symbol=symbol)
+        self.event("decision", f"{symbol}: {signal} (from the interrupted run, not repeated)", symbol=symbol)
 
     def start_ticker(self, symbol: str) -> None:
         self.data["current"] = symbol
@@ -151,15 +151,15 @@ class LiveStatus:
             s: ("running" if s in self.analysts else "skip") if s in REPORT_KEY.values() else "pending"
             for s in STAGES
         }
-        self.event("system", f"{symbol}: analistas a trabalhar")
+        self.event("system", f"{symbol}: analysts at work")
 
     def finish_ticker(self, symbol: str, signal: str) -> None:
         t = self._ticker(symbol)
         t.update(status="error" if signal == "ERROR" else "done", signal=signal, finished=_now())
         if signal != "ERROR":
             self.data["stages"] = {s: ("skip" if v == "skip" else "done") for s, v in self.data["stages"].items()}
-        self.event("decision" if signal != "ERROR" else "error", f"{symbol}: decisão final {signal}")
-        self.data["current"] = None  # o que vem a seguir (plano, ordens) já não é deste ticker
+        self.event("decision" if signal != "ERROR" else "error", f"{symbol}: final decision {signal}")
+        self.data["current"] = None  # what comes next (plan, orders) no longer belongs to this ticker
 
     def finish(self, status: str = "done", error: str | None = None) -> None:
         self.data.update(status=status, phase=status, current=None, error=error)
@@ -167,7 +167,7 @@ class LiveStatus:
             self.event("error", error, write=False)
         self.write()
 
-    # passos do grafo -------------------------------------------------------
+    # graph steps -----------------------------------------------------------
     def _stage(self, name: str, value: str) -> bool:
         stages = self.data["stages"]
         if stages.get(name) in (None, "skip", value) or stages.get(name) == "done":
@@ -195,7 +195,7 @@ class LiveStatus:
         if state:
             for key, stage in REPORT_KEY.items():
                 if state.get(key) and self._stage(stage, "done"):
-                    self.event("stage", f"relatório {stage} concluído", write=False)
+                    self.event("stage", f"{stage} report done", write=False)
             analysts_done = all(self.data["stages"][s] in ("done", "skip") for s in REPORT_KEY.values())
 
             debate = state.get("investment_debate_state") or {}
@@ -203,10 +203,10 @@ class LiveStatus:
                 self._stage("research", "running")
             self._debate_line("research", debate.get("current_response"))
             if state.get("investment_plan") and self._stage("research", "done"):
-                self.event("stage", "Research Manager decidiu o plano de investimento", write=False)
+                self.event("stage", "Research Manager decided the investment plan", write=False)
                 self._stage("trader", "running")
             if state.get("trader_investment_plan") and self._stage("trader", "done"):
-                self.event("stage", "Trader fez a proposta", write=False)
+                self.event("stage", "Trader made the proposal", write=False)
                 self._stage("risk", "running")
 
             risk = state.get("risk_debate_state") or {}
@@ -214,7 +214,7 @@ class LiveStatus:
             if speaker:
                 self._debate_line("risk", risk.get(f"current_{speaker}_response"))
             if state.get("final_trade_decision") and self._stage("risk", "done"):
-                self.event("stage", "Portfolio Manager tomou a decisão final", write=False)
+                self.event("stage", "Portfolio Manager made the final decision", write=False)
         self.write()
 
     def _debate_line(self, where: str, text: str | None) -> None:
@@ -224,7 +224,7 @@ class LiveStatus:
 
 
 def live_graph_class():
-    """Subclasse do TradingAgentsGraph que avisa cada passo do grafo."""
+    """TradingAgentsGraph subclass that reports every step of the graph."""
     from tradingagents.graph.trading_graph import TradingAgentsGraph
 
     class LiveGraph(TradingAgentsGraph):
@@ -235,7 +235,7 @@ def live_graph_class():
                 if self.on_step is not None:
                     try:
                         self.on_step(messages, state)
-                    except Exception:  # o dashboard nunca pode parar a análise
+                    except Exception:  # the dashboard must never stop the analysis
                         pass
                 yield messages, state
 

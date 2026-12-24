@@ -1,13 +1,13 @@
-"""Scout: escolhe os N tickers mais "em tendência" do dia para juntar à watchlist.
+"""Scout: picks the day's N most "trending" tickers to add to the watchlist.
 
-1. Candidatos (Alpaca, grátis com a conta paper): mais ativos por nº de negócios e por volume,
-   maiores subidas e descidas do dia, e tickers citados nas notícias das últimas horas.
-2. Filtros em código: símbolo simples, negociável e fracionável na Alpaca, ação (não ETF),
-   preço >= min_price e capitalização >= min_market_cap_b (yfinance).
-3. Escolha: uma chamada ao modelo "quick" com os candidatos e as manchetes, que prefere os que
-   têm uma notícia real por trás. Se o LLM falhar, ficam os de maior pontuação.
+1. Candidates (Alpaca, free with the paper account): most active by number of trades and by volume,
+   the day's top gainers and losers, and tickers mentioned in the news of the last few hours.
+2. Filters in code: plain symbol, tradable and fractionable on Alpaca, a stock (not an ETF),
+   price >= min_price and market cap >= min_market_cap_b (yfinance).
+3. Choice: one call to the "quick" model with the candidates and the headlines, which prefers the ones
+   with real news behind them. If the LLM fails, the highest scores are kept.
 
-Só sugere tickers: quem decide comprar ou não são os agentes, e o sizing aplica as regras de risco.
+It only suggests tickers: the agents decide whether to buy, and sizing applies the risk rules.
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ from typing import Callable
 
 from bridge.companies import company
 
-SYMBOL_RE = re.compile(r"^[A-Z]{1,5}$")  # tira warrants, units, classes com ponto, etc.
+SYMBOL_RE = re.compile(r"^[A-Z]{1,5}$")  # drops warrants, units, dotted share classes, etc.
 FUND_RE = re.compile(r"\b(ETF|ETN|Fund|Trust|ProShares|Direxion|iShares|SPDR|Leveraged|[23]X)\b", re.I)
 
 
@@ -31,10 +31,10 @@ class ScoutConfig:
     enabled: bool = False
     top_n: int = 3
     min_price: float = 5.0
-    min_market_cap_b: float = 10.0  # mil milhões de USD
-    screener_top: int = 30          # quantos tickers pedir a cada lista do screener
-    shortlist: int = 10             # quantos candidatos filtrados vão ao LLM
-    max_checks: int = 40            # limite de candidatos verificados no yfinance
+    min_market_cap_b: float = 10.0  # billions of USD
+    screener_top: int = 30          # how many tickers to request from each screener list
+    shortlist: int = 10             # how many filtered candidates go to the LLM
+    max_checks: int = 40            # cap on candidates checked on yfinance
     news_hours: int = 24
     use_llm: bool = True
 
@@ -52,7 +52,7 @@ class Candidate:
 
     @property
     def score(self) -> float:
-        # cada lista onde aparece vale 1; as notícias pesam pouco (a Benzinga cobre muita coisa pequena)
+        # each list it appears on is worth 1; news weighs little (Benzinga covers a lot of small stuff)
         return len(self.sources) + 0.3 * min(self.news, 10)
 
 
@@ -68,7 +68,7 @@ class ScoutResult:
         return asdict(self)
 
 
-# lógica pura (testada) ---------------------------------------------------------
+# pure logic (tested) ----------------------------------------------------------
 
 def merge_sources(most_trades: list[str], most_volume: list[str],
                   gainers: list[tuple[str, float]], losers: list[tuple[str, float]],
@@ -79,25 +79,25 @@ def merge_sources(most_trades: list[str], most_volume: list[str],
         return cands.setdefault(sym, Candidate(sym))
 
     for sym in most_trades:
-        get(sym).sources.append("mais negócios")
+        get(sym).sources.append("most trades")
     for sym in most_volume:
-        get(sym).sources.append("mais volume")
+        get(sym).sources.append("most volume")
     for sym, pct in gainers:
         c = get(sym)
-        c.sources.append("maiores subidas")
+        c.sources.append("top gainers")
         c.change_pct = pct
     for sym, pct in losers:
         c = get(sym)
-        c.sources.append("maiores descidas")
+        c.sources.append("top losers")
         c.change_pct = pct
     for sym, n in news_counts.items():
-        if n >= 2 or sym in cands:  # uma notícia isolada não chega para ser candidato
+        if n >= 2 or sym in cands:  # a single news item is not enough to be a candidate
             get(sym).news = n
     return cands
 
 
 def rank(cands: dict[str, Candidate], exclude: set[str]) -> list[Candidate]:
-    """Por pontuação; sem os excluídos nem outra classe de ações da mesma empresa (GOOG se há GOOGL)."""
+    """By score; without the excluded ones or another share class of the same company (GOOG if GOOGL is there)."""
     taken = {company(s) for s in exclude}
     out = []
     pool = (c for c in cands.values() if SYMBOL_RE.match(c.symbol))
@@ -109,29 +109,29 @@ def rank(cands: dict[str, Candidate], exclude: set[str]) -> list[Candidate]:
 
 
 def rejection(asset, info: dict, cfg: ScoutConfig) -> str | None:
-    """Motivo para rejeitar o candidato, ou None se passa. `asset` é o Asset da Alpaca (ou None)."""
+    """Reason to reject the candidate, or None if it passes. `asset` is the Alpaca Asset (or None)."""
     if asset is None:
-        return "não existe na Alpaca"
+        return "not on Alpaca"
     if not asset.tradable:
-        return "não negociável na Alpaca"
+        return "not tradable on Alpaca"
     if not asset.fractionable:
-        return "não fracionável"
+        return "not fractionable"
     if FUND_RE.search(asset.name or ""):
-        return "parece ETF/fundo"
+        return "looks like an ETF/fund"
     if info.get("quote_type") and info["quote_type"] != "EQUITY":
-        return f"não é ação ({info['quote_type']})"
+        return f"not a stock ({info['quote_type']})"
     price, cap = info.get("price"), info.get("market_cap_b")
     if price is None or cap is None:
-        return "sem preço/capitalização"
+        return "no price/market cap"
     if price < cfg.min_price:
-        return f"preço {price:.2f} < {cfg.min_price:g}"
+        return f"price {price:.2f} < {cfg.min_price:g}"
     if cap < cfg.min_market_cap_b:
-        return f"capitalização {cap:.1f}B < {cfg.min_market_cap_b:g}B"
+        return f"market cap {cap:.1f}B < {cfg.min_market_cap_b:g}B"
     return None
 
 
 def parse_picks(text: str, allowed: list[str], n: int) -> list[dict]:
-    """Lê {"picks": [{"symbol", "reason"}]} da resposta do LLM; só aceita símbolos da shortlist."""
+    """Reads {"picks": [{"symbol", "reason"}]} from the LLM reply; only accepts symbols from the shortlist."""
     match = re.search(r"\{.*\}", text or "", re.S)
     if not match:
         return []
@@ -153,9 +153,9 @@ def parse_picks(text: str, allowed: list[str], n: int) -> list[dict]:
 def build_prompt(shortlist: list[Candidate], n: int, language: str) -> str:
     lines = []
     for c in shortlist:
-        change = f"{c.change_pct:+.1f}%" if c.change_pct is not None else "n/d"
-        lines.append(f"- {c.symbol} ({c.name}) | preço {c.price:.2f} | variação {change} | "
-                     f"cap. {c.market_cap_b:.0f}B | listas: {', '.join(c.sources) or '-'} | notícias: {c.news}")
+        change = f"{c.change_pct:+.1f}%" if c.change_pct is not None else "n/a"
+        lines.append(f"- {c.symbol} ({c.name}) | price {c.price:.2f} | change {change} | "
+                     f"cap. {c.market_cap_b:.0f}B | lists: {', '.join(c.sources) or '-'} | news: {c.news}")
         lines.extend(f"    · {h}" for h in c.headlines[:3])
     return (
         "You are screening US stocks for a daily multi-agent equity analysis. Below are today's most active "
@@ -169,7 +169,7 @@ def build_prompt(shortlist: list[Candidate], n: int, language: str) -> str:
     )
 
 
-# rede ------------------------------------------------------------------------
+# network ---------------------------------------------------------------------
 
 def _clients():
     from alpaca.data.historical.news import NewsClient
@@ -211,7 +211,7 @@ def _headlines(news_client, symbols: list[str], hours: int, known: list) -> dict
 
     out: dict[str, list[str]] = {s: [] for s in symbols}
     items = list(known)
-    try:  # as notícias gerais podem não cobrir todos; pede as dos candidatos (últimos 3 dias)
+    try:  # the general news may not cover them all; ask for the candidates' own (last 3 days)
         items += news_client.get_news(NewsRequest(symbols=",".join(symbols), limit=50, sort="desc",
                                                   start=datetime.now(UTC) - timedelta(hours=max(hours, 72))
                                                   )).data.get("news", [])
@@ -244,7 +244,7 @@ def scout(trading, cfg: ScoutConfig, exclude: set[str], ta_overrides: dict,
     screener, news_client = _clients()
     cands, news = _gather(screener, news_client, cfg)
     ranked = rank(cands, exclude)
-    log(f"scout: {len(cands)} candidatos, {len(ranked)} fora da lista atual")
+    log(f"scout: {len(cands)} candidates, {len(ranked)} not on the current list")
 
     assets = {a.symbol: a for a in trading.get_all_assets(
         GetAssetsRequest(status=AssetStatus.ACTIVE, asset_class=AssetClass.US_EQUITY))}
@@ -266,8 +266,8 @@ def scout(trading, cfg: ScoutConfig, exclude: set[str], ta_overrides: dict,
         shortlist.append(c)
         if len(shortlist) >= cfg.shortlist:
             break
-    log(f"scout: {len(shortlist)} passaram os filtros "
-        f"({', '.join(c.symbol for c in shortlist) or 'nenhum'}); {len(rejected)} rejeitados")
+    log(f"scout: {len(shortlist)} passed the filters "
+        f"({', '.join(c.symbol for c in shortlist) or 'none'}); {len(rejected)} rejected")
     if not shortlist:
         return ScoutResult([], "none", [], rejected)
 
@@ -279,22 +279,22 @@ def scout(trading, cfg: ScoutConfig, exclude: set[str], ta_overrides: dict,
         try:
             language = (ta_overrides.get("output_language")
                         or os.environ.get("TRADINGAGENTS_OUTPUT_LANGUAGE") or "English")
-            log(f"scout: a pedir ao LLM os {cfg.top_n} melhores de {len(shortlist)}...")
+            log(f"scout: asking the LLM for the best {cfg.top_n} of {len(shortlist)}...")
             text =_ask_llm(build_prompt(shortlist, cfg.top_n, language), ta_overrides)
             picks = parse_picks(text, [c.symbol for c in shortlist], cfg.top_n)
             method = "llm"
             if not picks:
-                error = "resposta do LLM sem picks válidos"
+                error = "LLM reply had no valid picks"
         except Exception as exc:
             error = f"LLM: {type(exc).__name__}: {exc}"
-    if len(picks) < cfg.top_n:  # completa (ou substitui) com os de maior pontuação
+    if len(picks) < cfg.top_n:  # fills up (or replaces) with the highest scores
         chosen = {p["symbol"] for p in picks}
         for c in shortlist:
             if len(picks) >= cfg.top_n:
                 break
             if c.symbol not in chosen:
-                picks.append({"symbol": c.symbol, "reason": f"pontuação {c.score:.1f}: {', '.join(c.sources)}"})
+                picks.append({"symbol": c.symbol, "reason": f"score {c.score:.1f}: {', '.join(c.sources)}"})
         method = "llm+score" if method == "llm" and chosen else "score"
     if error:
-        log(f"scout: {error}; usada a pontuação")
+        log(f"scout: {error}; used the score")
     return ScoutResult(picks, method, [asdict(c) | {"score": c.score} for c in shortlist], rejected, error)

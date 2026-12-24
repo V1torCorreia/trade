@@ -1,4 +1,4 @@
-"""Acesso à Alpaca. Fixo em PAPER: este código não tem modo live."""
+"""Alpaca access. Fixed to PAPER: this code has no live mode."""
 
 from __future__ import annotations
 
@@ -21,12 +21,12 @@ class PaperBroker:
         key = os.environ.get("ALPACA_API_KEY")
         secret = os.environ.get("ALPACA_SECRET_KEY")
         if not key or not secret:
-            raise SystemExit("Faltam ALPACA_API_KEY / ALPACA_SECRET_KEY no .env (chaves da conta PAPER).")
+            raise SystemExit("ALPACA_API_KEY / ALPACA_SECRET_KEY are missing from .env (PAPER account keys).")
         self.trading = TradingClient(key, secret, paper=True)
         self.data = StockHistoricalDataClient(key, secret)
 
     def snapshot(self):
-        """(equity, cash, holdings de ações US, posições todas para o contexto dos agentes)."""
+        """(equity, cash, US equity holdings, all positions for the agents' context)."""
         account = self.trading.get_account()
         positions = self.trading.get_all_positions()
         holdings = {
@@ -49,7 +49,7 @@ class PaperBroker:
         return bool(self.trading.get_clock().is_open)
 
     def is_trading_day(self, day) -> bool:
-        """True se a bolsa US abre nesse dia (fins de semana e feriados vêm vazios do calendário)."""
+        """True if the US market opens that day (weekends and holidays come back empty from the calendar)."""
         return bool(self.trading.get_calendar(GetCalendarRequest(start=day, end=day)))
 
     def has_open_order(self, symbol: str) -> bool:
@@ -57,19 +57,19 @@ class PaperBroker:
         return bool(self.trading.get_orders(filter=req))
 
     def _latest_price(self, symbol: str) -> float:
-        # IEX: o feed incluído no plano grátis (SIP recente exige subscrição).
+        # IEX: the feed included in the free plan (recent SIP data needs a subscription).
         trade = self.data.get_stock_latest_trade(
             StockLatestTradeRequest(symbol_or_symbols=symbol, feed=DataFeed.IEX))
         return float(trade[symbol].price)
 
     def submit(self, order: Order):
-        """Envia uma ordem a mercado, válida só para o dia (fica em fila se o mercado estiver fechado)."""
+        """Sends a market order, valid for the day only (it queues if the market is closed)."""
         if order.close_all:
             return self.trading.close_position(order.symbol)
 
         asset = self.trading.get_asset(order.symbol)
         if not asset.tradable:
-            raise ValueError(f"{order.symbol} não é negociável na Alpaca")
+            raise ValueError(f"{order.symbol} is not tradable on Alpaca")
 
         side = OrderSide.BUY if order.side == "buy" else OrderSide.SELL
         if order.side == "buy" and asset.fractionable:
@@ -80,7 +80,7 @@ class PaperBroker:
             if not asset.fractionable:
                 qty = math.floor(qty)
             if qty <= 0:
-                raise ValueError(f"{order.symbol}: quantidade abaixo de uma ação (não fracionável)")
+                raise ValueError(f"{order.symbol}: quantity below one share (not fractionable)")
             req = MarketOrderRequest(symbol=order.symbol, qty=qty,
                                      side=side, time_in_force=TimeInForce.DAY)
         return self.trading.submit_order(req)

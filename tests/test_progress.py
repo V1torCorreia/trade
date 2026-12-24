@@ -18,7 +18,7 @@ def make(tmp_path, date="2026-12-18", started=None):
     return prog
 
 
-# progresso ------------------------------------------------------------------------
+# progress -------------------------------------------------------------------------
 
 def test_signals_survive_reload_and_errors_are_retried(tmp_path):
     prog = make(tmp_path)
@@ -37,7 +37,7 @@ def test_claim_on_resume_takes_ownership(tmp_path):
     assert prog.is_alive()
 
 
-# o que retomar ---------------------------------------------------------------------
+# what to resume --------------------------------------------------------------------
 
 def test_resumes_latest_unfinished_run(tmp_path):
     now = datetime(2026, 12, 19, 0, 45)
@@ -69,7 +69,7 @@ def test_nothing_to_resume_without_runs(tmp_path):
     assert find_resumable(tmp_path / "missing", 20) is None
 
 
-# processo morto ------------------------------------------------------------------------
+# dead process --------------------------------------------------------------------------
 
 def test_own_process_is_alive():
     assert run_is_dead(process_identity()) is False
@@ -77,26 +77,26 @@ def test_own_process_is_alive():
 
 def test_missing_pid_is_dead():
     info = process_identity()
-    info["pid"] = 2**22 + 12345  # acima do pid_max habitual
+    info["pid"] = 2**22 + 12345  # above the usual pid_max
     assert run_is_dead(info) is True
 
 
 def test_other_boot_is_dead():
     info = process_identity()
-    if info["boot_id"] is None:  # só Linux tem boot_id
+    if info["boot_id"] is None:  # only Linux has boot_id
         return
-    info["boot_id"] = "outro-arranque"
+    info["boot_id"] = "another-boot"
     assert run_is_dead(info) is True
 
 
 def test_other_host_is_unknown():
-    info = {**process_identity(), "host": socket.gethostname() + "-outra"}
+    info = {**process_identity(), "host": socket.gethostname() + "-other"}
     assert run_is_dead(info) is None
 
 
 def test_reused_pid_is_dead():
     info = process_identity()
-    if info["pid_start"] is None:  # só Linux tem /proc/<pid>/stat
+    if info["pid_start"] is None:  # only Linux has /proc/<pid>/stat
         return
-    info["pid_start"] -= 1  # mesmo PID, outro processo
+    info["pid_start"] -= 1  # same PID, another process
     assert run_is_dead(info) is True

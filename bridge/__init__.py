@@ -1,1 +1,1 @@
-"""Ponte entre as decisões do TradingAgents e a conta Alpaca PAPER."""
+"""Bridge between TradingAgents decisions and the Alpaca PAPER account."""

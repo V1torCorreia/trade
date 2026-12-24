@@ -1,8 +1,8 @@
-"""Classes de ações da mesma empresa (GOOG/GOOGL, BRK.A/BRK.B, ...).
+"""Share classes of the same company (GOOG/GOOGL, BRK.A/BRK.B, ...).
 
-Analisar duas classes da mesma empresa gasta LLM a dobrar e, se as duas forem compradas,
-duplica a exposição (o limite por ticker aplicava-se a cada uma). Por isso a corrida e o scout
-só ficam com uma classe por empresa. Acrescenta aqui outros pares se aparecerem.
+Analysing two classes of the same company costs twice the LLM calls and, if both are bought,
+doubles the exposure (the per-ticker cap applied to each one). So the run and the scout
+keep only one class per company. Add other pairs here if they come up.
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ _COMPANY = {sym: group[0] for group in SHARE_CLASSES for sym in group}
 
 
 def company(symbol: str) -> str:
-    """Chave da empresa: a primeira classe do par, ou o próprio símbolo."""
+    """Company key: the first class of the pair, or the symbol itself."""
     return _COMPANY.get(symbol, symbol)
 
 

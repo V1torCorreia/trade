@@ -1,13 +1,13 @@
-# Bloco para o teu Caddyfile. O dashboard não tem login próprio e mostra a conta, as posições
-# e as transcrições dos agentes: não o exponhas sem basic_auth (ou atrás de uma VPN/Tailscale).
+# Block for your Caddyfile. The dashboard has no login of its own and shows the account, the positions
+# and the agents' transcripts: don't expose it without basic_auth (or keep it behind a VPN/Tailscale).
 #
-# Hash da password:  caddy hash-password --plaintext 'a-tua-password'
-# Depois:            sudo systemctl reload caddy
-# (Caddy < 2.8 chama-lhe "basicauth".)
+# Password hash:  caddy hash-password --plaintext 'your-password'
+# Then:           sudo systemctl reload caddy
+# (Caddy < 2.8 calls it "basicauth".)
 
-trade.exemplo.com {
+trade.example.com {
 	basic_auth {
-		admin <cola-aqui-o-hash>
+		admin <paste-the-hash-here>
 	}
 	encode gzip
 	reverse_proxy 127.0.0.1:4055

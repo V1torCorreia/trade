@@ -1,8 +1,8 @@
-"""Progresso de uma corrida em runs/<data>/progress.json, para a poder retomar se o processo morrer.
+"""A run's progress in runs/<date>/progress.json, so it can be resumed if the process dies.
 
-Fica gravado o que a corrida decidiu analisar (universo, já com o scout) e o sinal de cada ticker
-assim que termina. `python -m bridge.run --resume` pega na última corrida por acabar e só corre
-os agentes nos tickers que faltam (os que deram ERROR também se repetem).
+It records what the run decided to analyse (the universe, scout included) and each ticker's signal
+as soon as it finishes. `python -m bridge.run --resume` picks up the latest unfinished run and only
+runs the agents on the missing tickers (the ones that ended in ERROR are repeated too).
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ class Progress:
         self.path = path
         self.data = data
 
-    # criar / ler ----------------------------------------------------------------
+    # create / load --------------------------------------------------------------
     @classmethod
     def new(cls, run_dir: Path, date: str, mode: str, analysts: list[str], universe: dict,
             tickers: list[str]) -> Progress:
@@ -38,7 +38,7 @@ class Progress:
         except (OSError, ValueError):
             return None
 
-    # estado ---------------------------------------------------------------------
+    # state ----------------------------------------------------------------------
     @property
     def date(self) -> str:
         return self.data["date"]
@@ -59,12 +59,12 @@ class Progress:
         return [t for t in self.tickers if t not in self.signals]
 
     def is_alive(self) -> bool:
-        """O processo que escreveu isto ainda está a correr? Na dúvida (outra máquina) diz que não."""
+        """Is the process that wrote this still running? When unsure (another machine) it says no."""
         return run_is_dead(self.data) is False
 
-    # escrita --------------------------------------------------------------------
+    # writing --------------------------------------------------------------------
     def claim(self, resumed: bool = False) -> None:
-        """Marca este processo como o dono da corrida."""
+        """Marks this process as the owner of the run."""
         self.data.update(process_identity())
         if resumed:
             self.data["resumes"] = self.data.get("resumes", 0) + 1
@@ -72,7 +72,7 @@ class Progress:
         self.save()
 
     def record(self, symbol: str, signal: str) -> None:
-        """Guarda o sinal de um ticker; ERROR não se guarda, para ser repetido ao retomar."""
+        """Stores a ticker's signal; ERROR is not stored, so it is repeated on resume."""
         if signal != "ERROR":
             self.signals[symbol] = signal
             self.save()
@@ -88,7 +88,7 @@ class Progress:
 
 
 def find_resumable(runs: Path, max_age_hours: float, now: datetime | None = None) -> Progress | None:
-    """A corrida mais recente, se ficou por acabar e começou há menos de max_age_hours."""
+    """The most recent run, if it was left unfinished and started less than max_age_hours ago."""
     if not runs.is_dir():
         return None
     days = sorted((p for p in runs.iterdir() if p.is_dir() and (p / FILE).is_file()), reverse=True)

@@ -1,14 +1,14 @@
-"""Converte ratings do TradingAgents em ordens, com regras de risco determinísticas.
+"""Turns TradingAgents ratings into orders, with deterministic risk rules.
 
-Sem rede nem LLM: só aritmética, para poder ser testado. Long-only.
+No network and no LLM: just arithmetic, so it can be tested. Long-only.
 
-Rating -> valor-alvo da posição (max_pos = max_position_pct * equity):
+Rating -> target position value (max_pos = max_position_pct * equity):
     Buy          -> max_pos
-    Overweight   -> pelo menos overweight_fraction * max_pos (nunca reduz), até max_pos
-    Hold         -> mantém
-    Underweight  -> fica com underweight_keep da posição atual
-    Sell         -> 0 (fecha)
-    REVIEW/ERROR -> sem ordem
+    Overweight   -> at least overweight_fraction * max_pos (never reduces), up to max_pos
+    Hold         -> keeps it
+    Underweight  -> keeps underweight_keep of the current position
+    Sell         -> 0 (closes)
+    REVIEW/ERROR -> no order
 """
 
 from __future__ import annotations
@@ -21,10 +21,10 @@ RATINGS = ("Buy", "Overweight", "Hold", "Underweight", "Sell")
 
 @dataclass(frozen=True)
 class Risk:
-    max_position_pct: float = 0.10   # máximo por ticker, fração do equity
-    max_invested_pct: float = 0.60   # exposição total máxima, fração do equity
-    cash_buffer_pct: float = 0.05    # caixa que nunca se gasta, fração do equity
-    min_trade_usd: float = 50.0      # ignora ajustes mais pequenos que isto
+    max_position_pct: float = 0.10   # cap per ticker, fraction of equity
+    max_invested_pct: float = 0.60   # max total exposure, fraction of equity
+    cash_buffer_pct: float = 0.05    # cash that is never spent, fraction of equity
+    min_trade_usd: float = 50.0      # ignores adjustments smaller than this
     overweight_fraction: float = 0.5
     underweight_keep: float = 0.5
 
@@ -33,9 +33,9 @@ class Risk:
                      "overweight_fraction", "underweight_keep"):
             value = getattr(self, name)
             if not 0 <= value <= 1:
-                raise ValueError(f"risk.{name} tem de estar entre 0 e 1, está {value}")
+                raise ValueError(f"risk.{name} must be between 0 and 1, it is {value}")
         if self.min_trade_usd < 1:
-            raise ValueError("risk.min_trade_usd tem de ser >= 1 (mínimo da Alpaca)")
+            raise ValueError("risk.min_trade_usd must be >= 1 (Alpaca's minimum)")
 
 
 @dataclass(frozen=True)
@@ -52,9 +52,9 @@ class Holding:
 class Order:
     symbol: str
     side: str                 # "buy" | "sell"
-    notional: float           # valor aproximado em USD
-    qty: float | None = None  # vendas: quantidade; compras: None (usa notional)
-    close_all: bool = False   # vender a posição inteira
+    notional: float           # approximate value in USD
+    qty: float | None = None  # sells: quantity; buys: None (uses notional)
+    close_all: bool = False   # sell the whole position
     reason: str = ""
 
 
@@ -98,12 +98,12 @@ def plan_orders(equity: float, cash: float, holdings: dict[str, Holding],
     for sym, rating in signals.items():
         h = holdings.get(sym)
         if h is not None and h.qty < 0:
-            plan.notes.append(f"{sym}: posição short na conta; ignorado (só long)")
+            plan.notes.append(f"{sym}: short position in the account; ignored (long only)")
             continue
         current = h.value if h else 0.0
         target = target_value(rating, current, max_pos, risk)
         if target is None:
-            plan.notes.append(f"{sym}: sinal {rating!r} não é negociável; sem ordem")
+            plan.notes.append(f"{sym}: signal {rating!r} is not tradable; no order")
             continue
         plan.targets[sym] = round(target, 2)
         delta = target - current
@@ -116,8 +116,8 @@ def plan_orders(equity: float, cash: float, holdings: dict[str, Holding],
         elif delta >= risk.min_trade_usd:
             buys.append(Order(sym, "buy", _floor(delta, 2), reason=rating))
 
-    # O dinheiro das vendas não entra no orçamento: pode ainda não estar disponível.
-    # Já a exposição conta com as vendas, porque reduzem o risco.
+    # Money from the sells doesn't go into the budget: it may not be available yet.
+    # Exposure, on the other hand, counts the sells, because they reduce risk.
     sold = sum(o.notional for o in sells)
     cash_budget = cash - risk.cash_buffer_pct * equity
     exposure_budget = risk.max_invested_pct * equity - (invested - sold)
@@ -126,13 +126,13 @@ def plan_orders(equity: float, cash: float, holdings: dict[str, Holding],
     if wanted > budget:
         scale = budget / wanted
         plan.notes.append(
-            f"compras reduzidas a {scale:.0%} (orçamento {budget:,.2f} USD, pedido {wanted:,.2f} USD)")
+            f"buys scaled to {scale:.0%} (budget {budget:,.2f} USD, requested {wanted:,.2f} USD)")
         for o in buys:
             o.notional = _floor(o.notional * scale, 2)
         for o in buys:
             if o.notional < risk.min_trade_usd:
-                plan.notes.append(f"{o.symbol}: compra abaixo do mínimo depois do corte; removida")
+                plan.notes.append(f"{o.symbol}: buy below the minimum after scaling; removed")
         buys = [o for o in buys if o.notional >= risk.min_trade_usd]
 
-    plan.orders = sells + buys  # vendas primeiro
+    plan.orders = sells + buys  # sells first
     return plan

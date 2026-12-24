@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
-# Instala (ou atualiza) o trade numa VM Ubuntu:
-#   - venv com uv + TradingAgents fixo no commit testado
-#   - corrida diária num timer systemd (seg-sex 21:45 em Lisboa, salta feriados da bolsa US)
-#   - trade-resume: 3 min depois de cada arranque da VM acaba a corrida que um reboot tenha cortado
-#   - dashboard no pm2, a escutar só em 127.0.0.1:4055 (o Caddy faz o reverse proxy)
+# Installs (or updates) trade on an Ubuntu VM:
+#   - venv with uv + TradingAgents pinned to the tested commit
+#   - daily run on a systemd timer (Mon-Fri 21:45 Lisbon time, skips US market holidays)
+#   - trade-resume: 3 min after each VM boot it finishes the run a reboot may have cut short
+#   - dashboard on pm2, listening on 127.0.0.1:4055 only (Caddy does the reverse proxy)
 #
 #   git clone https://github.com/V1torCorreia/trade.git ~/trade && cd ~/trade
-#   scp .env para ~/trade/.env
+#   scp .env to ~/trade/.env
 #   bash deploy/install.sh
 #
-# Variáveis opcionais:
-#   RUN_AT="Mon..Fri 21:45 Europe/Lisbon"        quando corre (formato OnCalendar do systemd)
-#   RUN_ARGS="--execute --trading-day-only"      argumentos do bridge.run; sem --execute = só simulação
-#   RUN_TIMEOUT=12h                              tempo máximo de uma corrida (~11 min por ticker)
-# Para atualizar: git pull && bash deploy/install.sh
+# Optional variables:
+#   RUN_AT="Mon..Fri 21:45 Europe/Lisbon"        when it runs (systemd OnCalendar format)
+#   RUN_ARGS="--execute --trading-day-only"      bridge.run arguments; without --execute = dry run only
+#   RUN_TIMEOUT=12h                              max duration of a run (~11 min per ticker)
+# To update: git pull && bash deploy/install.sh
 
 set -euo pipefail
 
@@ -22,7 +22,7 @@ TA_REPO="https://github.com/TauricResearch/TradingAgents.git"
 TA_COMMIT="9fa1196"
 RUN_AT="${RUN_AT:-Mon..Fri 21:45 Europe/Lisbon}"
 RUN_ARGS="${RUN_ARGS:---execute --trading-day-only}"
-# 21:45 + 12 h = 09:45 em Lisboa, ainda antes da abertura em Nova Iorque (14:30).
+# 21:45 + 12 h = 09:45 Lisbon time, still before the New York open (14:30).
 RUN_TIMEOUT="${RUN_TIMEOUT:-12h}"
 RUN_USER="$(id -un)"
 cd "$ROOT"
@@ -43,14 +43,14 @@ fi
 git -C vendor/TradingAgents fetch -q origin
 git -C vendor/TradingAgents -c advice.detachedHead=false checkout -q "$TA_COMMIT"
 
-step "venv (Python 3.13) e dependências"
+step "venv (Python 3.13) and dependencies"
 [ -x .venv/bin/python ] || uv venv -q .venv --python 3.13
 uv pip install -q --python .venv -e vendor/TradingAgents alpaca-py pytest
 .venv/bin/python -m pytest tests -q
 
 step ".env"
 if [ ! -f .env ]; then
-  echo "Falta $ROOT/.env (copia o teu com scp; modelo em .env.example). Volta a correr este script depois." >&2
+  echo "$ROOT/.env is missing (copy yours with scp; template in .env.example). Run this script again afterwards." >&2
   exit 1
 fi
 chmod 600 .env
@@ -59,7 +59,7 @@ mkdir -p runs
 step "timer systemd: trade-run ($RUN_AT; $RUN_ARGS)"
 sudo tee /etc/systemd/system/trade-run.service >/dev/null <<EOF
 [Unit]
-Description=trade: corrida diaria TradingAgents -> Alpaca paper
+Description=trade: daily TradingAgents run -> Alpaca paper
 Wants=network-online.target
 After=network-online.target
 
@@ -75,23 +75,23 @@ Nice=10
 EOF
 sudo tee /etc/systemd/system/trade-run.timer >/dev/null <<EOF
 [Unit]
-Description=trade: agenda da corrida diaria
+Description=trade: daily run schedule
 
 [Timer]
 OnCalendar=$RUN_AT
-# Se a VM estiver desligada à hora marcada, não corre atrasada.
+# If the VM is off at the scheduled time, it doesn't run late.
 Persistent=false
 
 [Install]
 WantedBy=timers.target
 EOF
 
-step "retomar depois de reboot: trade-resume"
-# Timer com OnBootSec em vez de WantedBy=multi-user.target: um oneshot de horas atrasaria o arranque.
-# Sem corrida a meio (ou começada há mais de 20 h) sai logo sem fazer nada.
+step "resume after reboot: trade-resume"
+# Timer with OnBootSec instead of WantedBy=multi-user.target: a oneshot lasting hours would delay boot.
+# With no run left halfway (or one started more than 20 h ago) it exits right away without doing anything.
 sudo tee /etc/systemd/system/trade-resume.service >/dev/null <<EOF
 [Unit]
-Description=trade: retoma a corrida interrompida por um reboot
+Description=trade: resumes the run interrupted by a reboot
 Wants=network-online.target
 After=network-online.target
 
@@ -107,7 +107,7 @@ Nice=10
 EOF
 sudo tee /etc/systemd/system/trade-resume.timer >/dev/null <<EOF
 [Unit]
-Description=trade: retoma a corrida 3 min depois de cada arranque
+Description=trade: resumes the run 3 min after each boot
 
 [Timer]
 OnBootSec=3min
@@ -121,23 +121,23 @@ sudo systemctl enable --now trade-run.timer
 sudo systemctl enable trade-resume.timer
 systemctl list-timers trade-run.timer --no-pager
 
-step "dashboard no pm2"
+step "dashboard on pm2"
 if command -v pm2 >/dev/null 2>&1; then
   pm2 startOrReload deploy/ecosystem.config.js --update-env
   pm2 save
-  echo "Para o pm2 arrancar com a VM (uma vez): pm2 startup  -> corre o comando sudo que ele mostrar"
+  echo "To start pm2 with the VM (once): pm2 startup  -> run the sudo command it prints"
 else
-  echo "pm2 não encontrado: instala com 'sudo npm i -g pm2' e volta a correr este script." >&2
+  echo "pm2 not found: install it with 'sudo npm i -g pm2' and run this script again." >&2
 fi
 
-step "feito"
+step "done"
 cat <<EOF
-Dashboard:      http://127.0.0.1:4055 (Caddy -> ver deploy/Caddyfile.example)
-Próxima corrida: systemctl list-timers trade-run.timer
-Logs corrida:   journalctl -u trade-run -f
-Logs retomar:   journalctl -u trade-resume
-Retomar já:     sudo systemctl start trade-resume   (acaba a última corrida interrompida)
-Logs dashboard: pm2 logs trade-dashboard
-Correr já:      sudo systemctl start trade-run      (usa: $RUN_ARGS)
-Simulação:      .venv/bin/python -m bridge.run
+Dashboard:      http://127.0.0.1:4055 (Caddy -> see deploy/Caddyfile.example)
+Next run:       systemctl list-timers trade-run.timer
+Run logs:       journalctl -u trade-run -f
+Resume logs:    journalctl -u trade-resume
+Resume now:     sudo systemctl start trade-resume   (finishes the last interrupted run)
+Dashboard logs: pm2 logs trade-dashboard
+Run now:        sudo systemctl start trade-run      (uses: $RUN_ARGS)
+Dry run:        .venv/bin/python -m bridge.run
 EOF

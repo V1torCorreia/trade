@@ -1,17 +1,17 @@
-"""Corre a "empresa" TradingAgents sobre a watchlist e, com --execute, envia ordens para a Alpaca PAPER.
+"""Runs the TradingAgents "firm" over the watchlist and, with --execute, sends orders to Alpaca PAPER.
 
-    python -m bridge.run                         # analisa e mostra o plano, não envia nada
-    python -m bridge.run --execute               # envia as ordens do plano (conta paper)
-    python -m bridge.run --tickers NVDA --analysts market,news   # teste mais barato
-    python -m bridge.run --signals NVDA=Buy,AAPL=Hold           # salta os agentes (não gasta LLM)
-    python -m bridge.run --no-scout              # só watchlist + posições abertas
-    python -m bridge.run --resume                # acaba a última corrida interrompida (reboot, kill)
+    python -m bridge.run                         # analyses and shows the plan, sends nothing
+    python -m bridge.run --execute               # sends the plan's orders (paper account)
+    python -m bridge.run --tickers NVDA --analysts market,news   # cheaper test
+    python -m bridge.run --signals NVDA=Buy,AAPL=Hold           # skips the agents (no LLM spend)
+    python -m bridge.run --no-scout              # watchlist + open positions only
+    python -m bridge.run --resume                # finishes the last interrupted run (reboot, kill)
 
-Sem --tickers/--signals, a lista do dia é: watchlist + posições abertas + picks do scout ([scout] no config).
+Without --tickers/--signals, the day's list is: watchlist + open positions + scout picks ([scout] in the config).
 
-Cada corrida grava runs/<data>/progress.json com o universo e o sinal de cada ticker à medida que acaba.
---resume retoma a mais recente que ficou a meio: mesma data, mesmos tickers e mesmo modo (--execute ou não),
-e só corre os agentes nos tickers que faltam.
+Each run writes runs/<date>/progress.json with the universe and each ticker's signal as it finishes.
+--resume picks up the most recent one left halfway: same date, same tickers and same mode (--execute or not),
+and only runs the agents on the missing tickers.
 """
 
 from __future__ import annotations
@@ -50,28 +50,28 @@ RUNS = ROOT / "runs"
 def parse_args(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--config", default=str(ROOT / "config.toml"))
-    p.add_argument("--tickers", help="lista separada por vírgulas; substitui a watchlist do config")
-    p.add_argument("--analysts", help=f"subconjunto de {','.join(ANALYSTS)}")
-    p.add_argument("--signals", help="SYM=Rating,...: usa estes ratings em vez de correr os agentes")
-    p.add_argument("--execute", action="store_true", help="envia as ordens para a conta PAPER")
-    p.add_argument("--force", action="store_true", help="permite executar segunda vez no mesmo dia")
-    p.add_argument("--no-scout", action="store_true", help="não junta os tickers em tendência do scout")
+    p.add_argument("--tickers", help="comma-separated list; replaces the config watchlist")
+    p.add_argument("--analysts", help=f"subset of {','.join(ANALYSTS)}")
+    p.add_argument("--signals", help="SYM=Rating,...: uses these ratings instead of running the agents")
+    p.add_argument("--execute", action="store_true", help="sends the orders to the PAPER account")
+    p.add_argument("--force", action="store_true", help="allows executing a second time on the same day")
+    p.add_argument("--no-scout", action="store_true", help="doesn't add the scout's trending tickers")
     p.add_argument("--trading-day-only", action="store_true",
-                   help="sai sem fazer nada se hoje a bolsa US não abriu (fim de semana, feriado)")
+                   help="exits without doing anything if the US market did not open today (weekend, holiday)")
     p.add_argument("--resume", action="store_true",
-                   help="acaba a última corrida interrompida (se houver); ignora --tickers/--analysts/--execute")
-    p.add_argument("--resume-max-age", type=float, default=20, metavar="HORAS",
-                   help="só retoma corridas que começaram há menos disto (omissão: 20)")
+                   help="finishes the last interrupted run (if any); ignores --tickers/--analysts/--execute")
+    p.add_argument("--resume-max-age", type=float, default=20, metavar="HOURS",
+                   help="only resumes runs that started less than this long ago (default: 20)")
     return p.parse_args(argv)
 
 
 def build_universe(watchlist: list[str], held: list[str], scouted: list[str],
                    owned: set[str] | None = None) -> list[str]:
-    """Watchlist + posições abertas (para nunca ficarem sem revisão) + picks do scout, sem repetidos.
+    """Watchlist + open positions (so they are never left unreviewed) + scout picks, without repeats.
 
-    De cada empresa só entra uma classe de ações (GOOG/GOOGL): a que está em carteira (`owned`,
-    por omissão `held`), no lugar da outra. Se as duas estiverem em carteira, entram as duas,
-    para nenhuma posição ficar sem revisão.
+    Only one share class per company goes in (GOOG/GOOGL): the one in the portfolio (`owned`,
+    `held` by default), in place of the other. If both are in the portfolio, both go in,
+    so no position is left unreviewed.
     """
     owned = set(held) if owned is None else owned
     out: list[str] = []
@@ -96,21 +96,21 @@ def parse_signals(value: str) -> dict[str, str]:
         sym, _, rating = item.partition("=")
         rating = rating.strip().capitalize()
         if rating not in RATINGS:
-            raise SystemExit(f"rating inválido {rating!r}; usa um de {', '.join(RATINGS)}")
+            raise SystemExit(f"invalid rating {rating!r}; use one of {', '.join(RATINGS)}")
         out[sym.strip().upper()] = rating
     return out
 
 
 def analyse(tickers, trade_date, analysts, portfolio, ta_overrides, run_dir, live: LiveStatus,
             progress: Progress) -> dict[str, str]:
-    # Importado aqui para que --signals não precise de carregar o LangGraph.
+    # Imported here so that --signals doesn't need to load LangGraph.
     from tradingagents.default_config import DEFAULT_CONFIG
     from tradingagents.portfolio import PortfolioContext
 
     config = DEFAULT_CONFIG.copy()
     config.update(ta_overrides)
-    # debug=True faz o grafo correr em stream, que é o que alimenta o dashboard;
-    # o que o modo debug imprime vai para runs/<data>/transcripts/<TICKER>.txt.
+    # debug=True makes the graph run as a stream, which is what feeds the dashboard;
+    # what debug mode prints goes to runs/<date>/transcripts/<TICKER>.txt.
     ta = live_graph_class()(selected_analysts=analysts, config=config, debug=True)
     ta.on_step = live.on_step
     context = PortfolioContext.model_validate(portfolio)
@@ -121,10 +121,10 @@ def analyse(tickers, trade_date, analysts, portfolio, ta_overrides, run_dir, liv
     for i, ticker in enumerate(tickers, 1):
         if ticker in progress.signals:
             signals[ticker] = progress.signals[ticker]
-            print(f"[{i}/{len(tickers)}] {ticker}: já analisado antes da interrupção -> {signals[ticker]}", flush=True)
+            print(f"[{i}/{len(tickers)}] {ticker}: already analysed before the interruption -> {signals[ticker]}", flush=True)
             live.restore_ticker(ticker, signals[ticker])
             continue
-        print(f"[{i}/{len(tickers)}] {ticker}: a correr os agentes...", flush=True)
+        print(f"[{i}/{len(tickers)}] {ticker}: running the agents...", flush=True)
         live.start_ticker(ticker)
         try:
             with open(transcripts / f"{ticker}.txt", "w", encoding="utf-8") as log, \
@@ -144,9 +144,9 @@ def analyse(tickers, trade_date, analysts, portfolio, ta_overrides, run_dir, liv
 
 
 def _on_sigterm(signum, frame):
-    # Sem isto o SIGTERM (systemctl stop, shutdown) mata o processo sem passar pelo finally/except,
-    # e o dashboard ficava a mostrar a corrida "a analisar" para sempre.
-    raise SystemExit("interrompida por SIGTERM (systemctl stop ou shutdown); retoma com --resume")
+    # Without this SIGTERM (systemctl stop, shutdown) kills the process without going through finally/except,
+    # and the dashboard would show the run as "analysing" forever.
+    raise SystemExit("interrupted by SIGTERM (systemctl stop or shutdown); resume with --resume")
 
 
 def main(argv=None) -> int:
@@ -159,13 +159,13 @@ def main(argv=None) -> int:
     tickers = [t.upper() for t in (csv(args.tickers) if args.tickers else cfg.get("watchlist", []))]
     analysts = csv(args.analysts) if args.analysts else cfg.get("analysts", list(ANALYSTS))
     if bad := [a for a in analysts if a not in ANALYSTS]:
-        raise SystemExit(f"analistas desconhecidos: {bad}")
+        raise SystemExit(f"unknown analysts: {bad}")
     signals = parse_signals(args.signals) if args.signals else None
     if signals is None and not tickers:
-        raise SystemExit("watchlist vazia: define watchlist no config.toml ou usa --tickers")
+        raise SystemExit("empty watchlist: set watchlist in config.toml or use --tickers")
 
     if args.trading_day_only and not PaperBroker().is_trading_day(date.today()):
-        print(f"{date.today()}: a bolsa US não abriu hoje; nada a fazer.")
+        print(f"{date.today()}: the US market did not open today; nothing to do.")
         return 0
 
     trade_date = date.today().isoformat()
@@ -193,29 +193,29 @@ def _guarded(live: LiveStatus, body) -> int:
 
 
 def resume(args, cfg, risk: Risk) -> int:
-    """Acaba a última corrida por acabar: mesma data, universo, analistas e modo."""
+    """Finishes the last unfinished run: same date, universe, analysts and mode."""
     prog = find_resumable(RUNS, args.resume_max_age)
     if prog is None:
-        print(f"Nada para retomar (nenhuma corrida a meio nas últimas {args.resume_max_age:g} h).")
+        print(f"Nothing to resume (no run left halfway in the last {args.resume_max_age:g} h).")
         return 0
     if prog.is_alive():
-        print(f"A corrida de {prog.date} ainda está a correr (pid {prog.data.get('pid')}); nada a fazer.")
+        print(f"The {prog.date} run is still running (pid {prog.data.get('pid')}); nothing to do.")
         return 1
     missing = prog.pending()
-    print(f"A retomar a corrida de {prog.date} (modo {prog.data['mode']}, começou {prog.data['started']}): "
-          f"{len(prog.signals)}/{len(prog.tickers)} tickers já feitos, faltam {', '.join(missing) or 'nenhum'}.")
+    print(f"Resuming the {prog.date} run (mode {prog.data['mode']}, started {prog.data['started']}): "
+          f"{len(prog.signals)}/{len(prog.tickers)} tickers done, missing {', '.join(missing) or 'none'}.")
     args.execute = prog.data["mode"] == "execute"
     args.tickers = None
     run_dir = RUNS / prog.date
     live = LiveStatus(RUNS / "live.json", prog.data["mode"], prog.tickers, prog.data["analysts"], date=prog.date)
-    live.event("system", f"retomada a corrida de {prog.date}: {len(prog.signals)}/{len(prog.tickers)} já feitos")
+    live.event("system", f"resumed the {prog.date} run: {len(prog.signals)}/{len(prog.tickers)} already done")
     return _guarded(live, lambda: run(args, cfg, risk, prog.tickers, prog.data["analysts"], None, prog.date,
                                       run_dir, live, resumed=prog))
 
 
 def run_scout(broker, scout_cfg, exclude, ta_overrides, run_dir, live: LiveStatus) -> list[dict]:
-    """Corre o scout; se falhar, a corrida segue só com a watchlist."""
-    live.phase("scouting", "scout: a procurar os tickers em tendência")
+    """Runs the scout; if it fails, the run goes on with the watchlist only."""
+    live.phase("scouting", "scout: looking for trending tickers")
 
     def log(msg: str) -> None:
         print(msg, flush=True)
@@ -225,27 +225,27 @@ def run_scout(broker, scout_cfg, exclude, ta_overrides, run_dir, live: LiveStatu
         result = scout(broker.trading, scout_cfg, exclude, ta_overrides, log=log)
     except Exception as exc:
         traceback.print_exc()
-        live.event("error", f"scout falhou ({type(exc).__name__}: {exc}); segue só com a watchlist")
+        live.event("error", f"scout failed ({type(exc).__name__}: {exc}); going on with the watchlist only")
         return []
     (run_dir / "scout.json").write_text(json.dumps(result.to_dict(), indent=2, ensure_ascii=False),
                                         encoding="utf-8")
     for p in result.picks:
         print(f"scout: + {p['symbol']}  {p['reason']}")
-        live.event("scout", f"escolhido ({result.method}): {p['reason']}", write=False, symbol=p["symbol"])
+        live.event("scout", f"picked ({result.method}): {p['reason']}", write=False, symbol=p["symbol"])
     live.write()
     return result.picks
 
 
 def check_models(ta_overrides: dict, live: LiveStatus) -> None:
-    """Antes de gastar a corrida: modelos do OpenRouter retirados ou com data de retirada (dashboard + ntfy)."""
+    """Before spending the run: OpenRouter models that are retired or have a retirement date (dashboard + ntfy)."""
     from tradingagents.default_config import DEFAULT_CONFIG
 
-    live.phase("models", "a confirmar os modelos no catálogo do OpenRouter")
+    live.phase("models", "checking the models against the OpenRouter catalogue")
     try:
         problems = model_health.check({**DEFAULT_CONFIG, **ta_overrides})
-    except Exception as exc:  # catálogo em baixo, rede: a corrida segue como está
-        print(f"verificação dos modelos falhou ({type(exc).__name__}: {exc})", flush=True)
-        live.event("error", f"verificação dos modelos falhou ({type(exc).__name__}: {exc})")
+    except Exception as exc:  # catalogue down, network: the run goes on as it is
+        print(f"model check failed ({type(exc).__name__}: {exc})", flush=True)
+        live.event("error", f"model check failed ({type(exc).__name__}: {exc})")
         return
     for p in problems:
         print(p.text, flush=True)
@@ -257,13 +257,13 @@ def run(args, cfg, risk, tickers, analysts, signals, trade_date, run_dir, live: 
         resumed: Progress | None = None) -> int:
     if signals is None:
         check_models(cfg.get("tradingagents", {}), live)
-    live.phase("account", "a ler a conta Alpaca paper")
+    live.phase("account", "reading the Alpaca paper account")
     broker = PaperBroker()
     equity, cash, holdings, portfolio = broker.snapshot()
-    print(f"Conta PAPER: equity {equity:,.2f} USD | cash {cash:,.2f} USD | {len(holdings)} posições")
+    print(f"PAPER account: equity {equity:,.2f} USD | cash {cash:,.2f} USD | {len(holdings)} positions")
 
-    # Com a watchlist do config (sem --tickers nem --signals) junta as posições abertas e o scout.
-    # Ao retomar, o universo é o que ficou gravado (o scout não volta a correr).
+    # With the config watchlist (no --tickers or --signals) it adds the open positions and the scout.
+    # On resume, the universe is the saved one (the scout doesn't run again).
     universe = resumed.data["universe"] if resumed else {"watchlist": list(tickers), "held": [], "scout": []}
     if resumed is None and signals is None and not args.tickers:
         universe["held"] = [s for s in holdings if s not in tickers]
@@ -276,11 +276,11 @@ def run(args, cfg, risk, tickers, analysts, signals, trade_date, run_dir, live: 
                                  owned=set(holdings))
         for sym in dict.fromkeys(s for s in wanted if s not in tickers):
             twin = next(t for t in tickers if same_company(t, sym))
-            print(f"{sym}: mesma empresa que {twin}; só {twin} é analisado")
-            live.event("note", f"{sym} fica de fora: mesma empresa que {twin}", write=False, symbol=sym)
+            print(f"{sym}: same company as {twin}; only {twin} is analysed")
+            live.event("note", f"{sym} left out: same company as {twin}", write=False, symbol=sym)
         live.set_tickers(tickers)
         if universe["held"]:
-            print("Posições abertas fora da watchlist (também analisadas):", ", ".join(universe["held"]))
+            print("Open positions outside the watchlist (analysed too):", ", ".join(universe["held"]))
 
     progress = None
     if signals is None:
@@ -294,17 +294,17 @@ def run(args, cfg, risk, tickers, analysts, signals, trade_date, run_dir, live: 
             live.start_ticker(sym)
             live.finish_ticker(sym, rating)
 
-    live.phase("planning", "a calcular o plano de ordens")
+    live.phase("planning", "computing the order plan")
     plan = plan_orders(equity, cash, holdings, signals, risk)
-    print("\nSinais:", ", ".join(f"{s}={r}" for s, r in signals.items()))
+    print("\nSignals:", ", ".join(f"{s}={r}" for s, r in signals.items()))
     for note in plan.notes:
-        print("  nota:", note)
+        print("  note:", note)
         live.event("note", note, write=False)
-    print("\nPlano de ordens:" if plan.orders else "\nPlano de ordens: nenhuma")
+    print("\nOrder plan:" if plan.orders else "\nOrder plan: none")
     for o in plan.orders:
-        size = "tudo" if o.close_all else (f"{o.qty:g} un." if o.qty else f"{o.notional:,.2f} USD")
+        size = "all" if o.close_all else (f"{o.qty:g} sh." if o.qty else f"{o.notional:,.2f} USD")
         print(f"  {o.side.upper():4} {o.symbol:6} {size:>14}  (~{o.notional:,.2f} USD, {o.reason})")
-        live.event("order", f"plano: {o.side.upper()} {o.symbol} {size} (~{o.notional:,.2f} USD, {o.reason})",
+        live.event("order", f"plan: {o.side.upper()} {o.symbol} {size} (~{o.notional:,.2f} USD, {o.reason})",
                    write=False, symbol=o.symbol)
 
     record = {"date": trade_date, "time": datetime.now().isoformat(timespec="seconds"),
@@ -313,33 +313,33 @@ def run(args, cfg, risk, tickers, analysts, signals, trade_date, run_dir, live: 
               "risk": risk.__dict__, "executed": False}
     (run_dir / "plan.json").write_text(json.dumps(record, indent=2, ensure_ascii=False), encoding="utf-8")
     if progress is not None:
-        progress.mark_finished()  # daqui em diante já não há nada a retomar (o executed.json evita repetir ordens)
+        progress.mark_finished()  # from here on there is nothing to resume (executed.json prevents repeating orders)
 
     if not args.execute:
-        print("\nDry-run: nenhuma ordem enviada. Usa --execute para enviar para a conta paper.")
-        live.event("system", "dry-run: nenhuma ordem enviada", write=False)
+        print("\nDry-run: no orders sent. Use --execute to send them to the paper account.")
+        live.event("system", "dry-run: no orders sent", write=False)
         return 0
 
     marker = run_dir / "executed.json"
     if marker.exists() and not args.force:
-        print(f"\nJá foram enviadas ordens hoje ({marker}). Usa --force para repetir.")
-        live.event("error", "já foram enviadas ordens hoje; nada enviado (usa --force)", write=False)
+        print(f"\nOrders were already sent today ({marker}). Use --force to repeat.")
+        live.event("error", "orders were already sent today; nothing sent (use --force)", write=False)
         return 1
-    live.phase("executing", "a enviar ordens para a Alpaca paper")
+    live.phase("executing", "sending orders to Alpaca paper")
     if not broker.market_open():
-        print("\nMercado fechado: as ordens ficam em fila para a próxima abertura.")
-        live.event("system", "mercado fechado: ordens em fila para a próxima abertura", write=False)
+        print("\nMarket closed: the orders are queued for the next open.")
+        live.event("system", "market closed: orders queued for the next open", write=False)
 
     results = []
     for o in plan.orders:
         try:
             if broker.has_open_order(o.symbol):
-                results.append({"symbol": o.symbol, "status": "skipped: já há uma ordem aberta"})
+                results.append({"symbol": o.symbol, "status": "skipped: there is already an open order"})
             else:
                 sent = broker.submit(o)
                 results.append({"symbol": o.symbol, "side": o.side, "id": str(sent.id),
                                 "status": str(getattr(sent.status, "value", sent.status))})
-        except Exception as exc:  # uma ordem falhada não trava as outras
+        except Exception as exc:  # one failed order doesn't stop the others
             results.append({"symbol": o.symbol, "side": o.side, "status": f"error: {exc}"})
         print("  ", results[-1])
         live.event("order", f"{o.side.upper()} {o.symbol}: {results[-1]['status']}", symbol=o.symbol)

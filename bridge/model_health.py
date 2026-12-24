@@ -1,13 +1,13 @@
-"""Saúde dos modelos do OpenRouter: avisa (ntfy) quando é preciso trocar um modelo no .env.
+"""OpenRouter model health: alerts (ntfy) when a model in .env needs replacing.
 
-- Ao arrancar a corrida, confirma no catálogo do OpenRouter (uma leitura grátis, sem gastar limite) que o
-  modelo de cada tier e as reservas existem. Um que já não exista sai da corrida (ver fallback.retire); um
-  com data de retirada nos próximos EXPIRY_DAYS dias só gera aviso. O aviso traz os :free mais recentes
-  que chamam ferramentas, para escolher o substituto.
-- Durante a corrida: a primeira vez que uma reserva responde no lugar de cada modelo, e a primeira ação que
-  acaba em ERROR por um erro do LLM.
+- When the run starts, checks OpenRouter's catalogue (one free read, no rate limit spent) that each
+  tier's model and the reserves exist. One that no longer exists leaves the run (see fallback.retire); one
+  with a retirement date within the next EXPIRY_DAYS days only raises an alert. The alert lists the newest
+  :free models that call tools, to pick the replacement from.
+- During the run: the first time a reserve answers in place of each model, and the first stock that
+  ends in ERROR because of an LLM error.
 
-Cada aviso sai no máximo uma vez por corrida.
+Each alert goes out at most once per run.
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ SUGGESTIONS = 6
 class Problem:
     model: str
     text: str
-    gone: bool  # já não existe (as chamadas falham) ou só tem data de retirada
+    gone: bool  # no longer exists (calls fail) or only has a retirement date
 
 
 def fetch_catalogue() -> list[dict]:
@@ -38,7 +38,7 @@ def fetch_catalogue() -> list[dict]:
 
 
 def free_tool_models(catalogue: list[dict]) -> list[str]:
-    """Os :free que chamam ferramentas, mais recentes primeiro."""
+    """The :free models that call tools, newest first."""
     free = [m for m in catalogue if m["id"].endswith(":free") and "tools" in (m.get("supported_parameters") or [])]
     free.sort(key=lambda m: -m.get("created", 0))
     return [m["id"] for m in free]
@@ -50,21 +50,21 @@ def find_problems(models: list[str], catalogue: list[dict], today: date, days: i
     for model in models:
         entry = by_id.get(model)
         if entry is None:
-            problems.append(Problem(model, f"{model}: já não existe no OpenRouter", gone=True))
+            problems.append(Problem(model, f"{model}: no longer exists on OpenRouter", gone=True))
             continue
         expires = (entry.get("expiration_date") or "")[:10]
         if expires and date.fromisoformat(expires) <= today + timedelta(days=days):
-            problems.append(Problem(model, f"{model}: o OpenRouter retira-o a {expires}", gone=False))
+            problems.append(Problem(model, f"{model}: OpenRouter retires it on {expires}", gone=False))
     return problems
 
 
 def run_models(config: dict) -> tuple[list[str], list[str]]:
-    """(modelos de tier, reservas) que a corrida vai pedir ao OpenRouter; vazios se não usa o OpenRouter."""
+    """(tier models, reserves) the run will request from OpenRouter; empty if it doesn't use OpenRouter."""
     from tradingagents.llm_clients.factory import create_tier_client
 
     tiers = []
     for tier in ("quick", "deep"):
-        llm = create_tier_client(config, tier).get_llm()  # não faz chamadas; só lê modelo e endpoint
+        llm = create_tier_client(config, tier).get_llm()  # makes no calls; only reads model and endpoint
         if fallback.OPENROUTER_HOST in (getattr(llm, "openai_api_base", None) or ""):
             tiers.append(llm.model_name)
     tiers = list(dict.fromkeys(tiers))
@@ -72,7 +72,7 @@ def run_models(config: dict) -> tuple[list[str], list[str]]:
 
 
 def check(config: dict, today: date | None = None) -> list[Problem]:
-    """Confirma os modelos no catálogo; retira da corrida os que já não existem e avisa por ntfy."""
+    """Checks the models against the catalogue; drops the missing ones from the run and alerts via ntfy."""
     tiers, reserves = run_models(config)
     if not tiers:
         return []
@@ -87,33 +87,33 @@ def check(config: dict, today: date | None = None) -> list[Problem]:
     in_use = {*tiers, *reserves}
     suggestions = [m for m in free_tool_models(catalogue) if m not in in_use][:SUGGESTIONS]
     lines = [p.text for p in problems]
-    lines += ["", "Troca no .env. :free com ferramentas, mais recentes primeiro:", *(f"- {m}" for m in suggestions)]
-    ntfy.once("catalogue", "Modelo LLM a substituir", "\n".join(lines), priority=4 if gone else 3,
+    lines += ["", "Replace it in .env. :free models with tools, newest first:", *(f"- {m}" for m in suggestions)]
+    ntfy.once("catalogue", "LLM model needs replacing", "\n".join(lines), priority=4 if gone else 3,
               tags=["warning"], click=FREE_MODELS_PAGE)
     return problems
 
 
 def consequence(problem: Problem, tiers: list[str]) -> str:
-    """O que a corrida faz com um modelo desaparecido (depois de fallback.retire)."""
+    """What the run does with a missing model (after fallback.retire)."""
     if not problem.gone:
         return ""
     if problem.model not in tiers:
-        return "; sai das reservas nesta corrida"
+        return "; dropped from the reserves for this run"
     replacement, _ = fallback.resolve(problem.model, fallback.configured())
     if replacement == problem.model:
-        return "; sem reserva válida, as chamadas a este modelo vão falhar"
-    return f"; esta corrida usa a reserva {replacement}"
+        return "; no valid reserve, calls to this model will fail"
+    return f"; this run uses the reserve {replacement}"
 
 
 def reserve_answered(model: str, served: str) -> None:
-    ntfy.once(f"reserve:{model}", "Modelo LLM falhou",
-              f"{model} falhou e respondeu a reserva {served}. A corrida continua. Se se repetir, "
-              "troca-o no .env (python -m bridge.probe_models --free).",
+    ntfy.once(f"reserve:{model}", "LLM model failed",
+              f"{model} failed and the reserve {served} answered. The run goes on. If it happens again, "
+              "replace it in .env (python -m bridge.probe_models --free).",
               priority=3, tags=["warning"], click=FREE_MODELS_PAGE)
 
 
 def is_llm_error(exc: BaseException) -> bool:
-    """Erro da API do LLM (404, 429, 5xx...) algures na cadeia de causas, e não de dados ou do código."""
+    """An LLM API error (404, 429, 5xx...) somewhere in the cause chain, not a data or code error."""
     import openai
 
     seen = set()
@@ -127,6 +127,6 @@ def is_llm_error(exc: BaseException) -> bool:
 
 def ticker_failed(ticker: str, exc: BaseException) -> None:
     if is_llm_error(exc):
-        ntfy.once("llm-error", "Ação em ERROR: o LLM falhou",
-                  f"{ticker}: {type(exc).__name__}: {str(exc)[:300]}\n\nAs reservas (se houver) também falharam. "
-                  "Outras ações que falhem nesta corrida não voltam a avisar.", priority=4, tags=["rotating_light"])
+        ntfy.once("llm-error", "Stock in ERROR: the LLM failed",
+                  f"{ticker}: {type(exc).__name__}: {str(exc)[:300]}\n\nThe reserves (if any) failed too. "
+                  "Other stocks that fail in this run won't alert again.", priority=4, tags=["rotating_light"])

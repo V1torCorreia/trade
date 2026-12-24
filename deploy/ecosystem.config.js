@@ -1,4 +1,4 @@
-// Dashboard no pm2. Escuta só em 127.0.0.1:4055; o Caddy faz o reverse proxy (deploy/Caddyfile.example).
+// Dashboard on pm2. Listens on 127.0.0.1:4055 only; Caddy does the reverse proxy (deploy/Caddyfile.example).
 //   pm2 startOrReload deploy/ecosystem.config.js && pm2 save
 const path = require("path");
 const root = path.resolve(__dirname, "..");

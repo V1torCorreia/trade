@@ -1,12 +1,12 @@
-"""Uma referência justa para a carteira: o SPY com a mesma exposição.
+"""A fair benchmark for the portfolio: SPY at the same exposure.
 
-O SPY é o ETF do S&P 500 (as ~500 maiores empresas dos EUA), a referência habitual do mercado americano.
-Mas a carteira fica muitas vezes com boa parte em caixa, e compará-la com o SPY a 100% mistura duas coisas:
-a escolha das ações e a decisão de quanto investir. Num mês de queda, estar 70% em caixa já "bate" o SPY sem
-escolher bem nenhuma ação; num mês de subida, perde para ele mesmo escolhendo bem.
+SPY is the S&P 500 ETF (the ~500 largest US companies), the usual benchmark for the US market.
+But the portfolio often sits largely in cash, and comparing it with SPY at 100% mixes two things:
+the choice of stocks and the decision of how much to invest. In a falling month, being 70% in cash already
+"beats" SPY without picking a single good stock; in a rising month, it loses to it even with good picks.
 
-Aqui o SPY entra, em cada dia, com a fração do equity que a carteira tinha investida nesse dia, e o resto fica
-em caixa (a 0%). Se a carteira fica acima desta linha, a vantagem vem das ações escolhidas.
+Here SPY enters each day at the fraction of equity the portfolio had invested that day, and the rest stays
+in cash (at 0%). If the portfolio is above this line, the edge comes from the stocks it picked.
 """
 
 from __future__ import annotations
@@ -18,19 +18,19 @@ NEW_YORK = ZoneInfo("America/New_York")
 
 
 def trading_day(moment: datetime) -> str:
-    """O dia de bolsa (Nova Iorque) de um instante com fuso.
+    """The trading day (New York) of a timezone-aware instant.
 
-    A Alpaca marca o equity de fecho de cada dia às 01:00 UTC do dia seguinte (20:00 em Nova Iorque, o fim do
-    after-hours): a data UTC desse ponto é o dia seguinte, a de Nova Iorque é o dia certo.
+    Alpaca stamps each day's closing equity at 01:00 UTC of the next day (20:00 in New York, the end of
+    after-hours): the UTC date of that point is the next day, the New York date is the right one.
     """
     return moment.astimezone(NEW_YORK).date().isoformat()
 
 
 def daily_exposure(history: list[dict], fills: list[dict], cash_now: float) -> list[float]:
-    """Fração do equity investida no fecho de cada dia do histórico ({t, equity}).
+    """Fraction of equity invested at the close of each day in the history ({t, equity}).
 
-    O histórico da Alpaca só traz o equity. A caixa de cada dia reconstrói-se a partir da atual, desfazendo as
-    execuções ({t, side, qty, price}) feitas depois desse dia. Dividendos e taxas não entram: o erro é pequeno.
+    Alpaca's history only has equity. Each day's cash is rebuilt from the current cash by undoing the
+    fills ({t, side, qty, price}) made after that day. Dividends and fees are left out: the error is small.
     """
     flows = [(f["t"], (f["qty"] * f["price"]) * (1 if f["side"] == "sell" else -1)) for f in fills]
     exposure = []
@@ -41,10 +41,10 @@ def daily_exposure(history: list[dict], fills: list[dict], cash_now: float) -> l
 
 
 def adjusted_spy(history: list[dict], spy: list[dict], exposure: list[float]) -> list[dict]:
-    """[{t, exposure, ret}]: retorno acumulado do SPY à mesma exposição, nos dias do histórico com fecho do SPY.
+    """[{t, exposure, ret}]: cumulative SPY return at the same exposure, on history days with a SPY close.
 
-    Usa o último fecho do SPY até cada dia (a mesma regra do gráfico). A exposição do fecho de um dia aplica-se
-    ao retorno desse dia: as ordens executam na abertura, por isso é a carteira que esteve no mercado durante o dia.
+    Uses the last SPY close up to each day (the same rule as the chart). A day's closing exposure applies
+    to that day's return: orders fill at the open, so that is the portfolio that was in the market during the day.
     """
     closes = sorted((b["t"], b["c"]) for b in spy)
 
@@ -64,5 +64,5 @@ def adjusted_spy(history: list[dict], spy: list[dict], exposure: list[float]) ->
         if previous is not None:
             value *= 1 + x * (close / previous - 1)
         previous = close
-        out.append({"t": h["t"], "exposure": round(x, 4), "ret": round(value - 1, 6) + 0.0})  # sem -0.0
+        out.append({"t": h["t"], "exposure": round(x, 4), "ret": round(value - 1, 6) + 0.0})  # no -0.0
     return out

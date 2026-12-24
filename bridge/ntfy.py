@@ -1,9 +1,9 @@
-"""Notificações push pelo ntfy (NTFY_TOPIC no .env; sem ele não se envia nada).
+"""Push notifications through ntfy (NTFY_TOPIC in .env; without it nothing is sent).
 
-    python -m bridge.ntfy "mensagem de teste"     # confirma que o telemóvel recebe
+    python -m bridge.ntfy "test message"     # checks that the phone receives it
 
-NTFY_SERVER muda o servidor (por omissão https://ntfy.sh) e NTFY_TOKEN autentica num tópico protegido.
-Um envio falhado só fica no stderr: um aviso nunca trava a corrida.
+NTFY_SERVER changes the server (default https://ntfy.sh) and NTFY_TOKEN authenticates on a protected topic.
+A failed send only goes to stderr: an alert never stops the run.
 """
 
 from __future__ import annotations
@@ -26,12 +26,12 @@ def enabled() -> bool:
 
 
 def send(title: str, message: str, priority: int = 3, tags: Iterable[str] = (), click: str | None = None) -> bool:
-    """Publica uma notificação; devolve se foi aceite. Prioridade 1 (mínima) a 5 (urgente); `click` abre um URL."""
+    """Publishes a notification; returns whether it was accepted. Priority 1 (min) to 5 (urgent); `click` opens a URL."""
     topic = os.environ.get("NTFY_TOPIC", "").strip()
     if not topic:
         return False
     server = (os.environ.get("NTFY_SERVER") or DEFAULT_SERVER).strip().rstrip("/")
-    # Publicar em JSON na raiz do servidor evita os headers HTTP, que não aceitam acentos.
+    # Publishing JSON to the server root avoids HTTP headers, which don't accept non-ASCII characters.
     payload = {"topic": topic, "title": title, "message": message, "priority": priority, "tags": list(tags)}
     if click:
         payload["click"] = click
@@ -42,14 +42,14 @@ def send(title: str, message: str, priority: int = 3, tags: Iterable[str] = (), 
     try:
         with urllib.request.urlopen(urllib.request.Request(server, data=body, headers=headers), timeout=10):
             return True
-    except Exception as exc:  # rede, servidor, token
-        print(f"ntfy: aviso não enviado ({type(exc).__name__}: {exc}): {title}", file=sys.stderr, flush=True)
+    except Exception as exc:  # network, server, token
+        print(f"ntfy: alert not sent ({type(exc).__name__}: {exc}): {title}", file=sys.stderr, flush=True)
         return False
 
 
 def once(key: str, title: str, message: str, priority: int = 3, tags: Iterable[str] = (),
          click: str | None = None) -> bool:
-    """Como send, mas cada `key` só sai uma vez por processo (uma corrida)."""
+    """Like send, but each `key` goes out only once per process (one run)."""
     with _lock:
         if key in _sent:
             return False
@@ -64,6 +64,6 @@ if __name__ == "__main__":
 
     load_dotenv(Path(__file__).resolve().parent.parent / ".env")
     if not enabled():
-        raise SystemExit("Falta NTFY_TOPIC no .env.")
-    text = " ".join(sys.argv[1:]) or "Teste: as notificações chegam."
-    raise SystemExit(0 if send("Teste", text, tags=["white_check_mark"]) else 1)
+        raise SystemExit("NTFY_TOPIC is missing from .env.")
+    text = " ".join(sys.argv[1:]) or "Test: notifications are arriving."
+    raise SystemExit(0 if send("Test", text, tags=["white_check_mark"]) else 1)

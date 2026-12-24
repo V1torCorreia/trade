@@ -13,7 +13,7 @@ def asset(name="Acme Corp", tradable=True, fractionable=True):
 GOOD = {"price": 120.0, "market_cap_b": 300.0, "quote_type": "EQUITY"}
 
 
-# universo -------------------------------------------------------------------
+# universe -------------------------------------------------------------------
 
 def test_universe_keeps_order_and_dedupes():
     assert build_universe(["NVDA", "AAPL"], ["TSLA", "AAPL"], ["PLTR", "NVDA", "TSLA"]) == \
@@ -25,12 +25,12 @@ def test_universe_always_includes_held_positions():
 
 
 def test_universe_keeps_one_share_class_per_company():
-    # GOOGL na watchlist, o scout traz GOOG: fica só a primeira
+    # GOOGL on the watchlist, the scout brings GOOG: only the first stays
     assert build_universe(["NVDA", "GOOGL"], [], ["GOOG", "PLTR"]) == ["NVDA", "GOOGL", "PLTR"]
 
 
 def test_universe_prefers_the_share_class_you_hold():
-    # tens GOOG em carteira: entra no lugar do GOOGL da watchlist (senão comprava GOOGL além do GOOG)
+    # you hold GOOG: it takes the watchlist's GOOGL place (otherwise it would buy GOOGL on top of GOOG)
     assert build_universe(["NVDA", "GOOGL"], ["GOOG"], [], owned={"GOOG"}) == ["NVDA", "GOOG"]
 
 
@@ -38,11 +38,11 @@ def test_universe_keeps_both_share_classes_if_both_are_held():
     assert build_universe(["GOOGL"], ["GOOG"], [], owned={"GOOGL", "GOOG"}) == ["GOOGL", "GOOG"]
 
 
-# candidatos e pontuação ---------------------------------------------------------
+# candidates and score -----------------------------------------------------------
 
 def test_sources_add_up_and_rank():
     cands = merge_sources(["PLTR", "NVDA"], ["PLTR"], [("PLTR", 8.0)], [("INTC", -6.0)], {"NVDA": 4})
-    assert cands["PLTR"].sources == ["mais negócios", "mais volume", "maiores subidas"]
+    assert cands["PLTR"].sources == ["most trades", "most volume", "top gainers"]
     assert cands["PLTR"].change_pct == 8.0
     assert [c.symbol for c in rank(cands, exclude=set())][:2] == ["PLTR", "NVDA"]
 
@@ -67,29 +67,29 @@ def test_rank_excludes_watchlist_and_odd_symbols():
     assert [c.symbol for c in rank(cands, exclude={"NVDA"})] == ["AMD"]
 
 
-# filtros ----------------------------------------------------------------------
+# filters ----------------------------------------------------------------------
 
 def test_good_large_cap_passes():
     assert rejection(asset(), GOOD, CFG) is None
 
 
 def test_filters_reject_with_reason():
-    assert rejection(None, GOOD, CFG) == "não existe na Alpaca"
-    assert rejection(asset(fractionable=False), GOOD, CFG) == "não fracionável"
-    assert rejection(asset(name="ProShares UltraPro QQQ"), GOOD, CFG) == "parece ETF/fundo"
-    assert rejection(asset(), {**GOOD, "quote_type": "ETF"}, CFG).startswith("não é ação")
-    assert rejection(asset(), {**GOOD, "price": 0.03}, CFG).startswith("preço")
-    assert rejection(asset(), {**GOOD, "market_cap_b": 0.5}, CFG).startswith("capitalização")
-    assert rejection(asset(), {"price": None, "market_cap_b": None}, CFG) == "sem preço/capitalização"
+    assert rejection(None, GOOD, CFG) == "not on Alpaca"
+    assert rejection(asset(fractionable=False), GOOD, CFG) == "not fractionable"
+    assert rejection(asset(name="ProShares UltraPro QQQ"), GOOD, CFG) == "looks like an ETF/fund"
+    assert rejection(asset(), {**GOOD, "quote_type": "ETF"}, CFG).startswith("not a stock")
+    assert rejection(asset(), {**GOOD, "price": 0.03}, CFG).startswith("price")
+    assert rejection(asset(), {**GOOD, "market_cap_b": 0.5}, CFG).startswith("market cap")
+    assert rejection(asset(), {"price": None, "market_cap_b": None}, CFG) == "no price/market cap"
 
 
-# resposta do LLM ----------------------------------------------------------------
+# LLM reply --------------------------------------------------------------------
 
 def test_parse_picks_from_chatty_reply():
-    text = 'Aqui está:\n```json\n{"picks": [{"symbol": "pltr", "reason": "Resultados  acima"},' \
-           ' {"symbol": "AMD", "reason": "Novo chip"}]}\n```'
+    text = 'Here you go:\n```json\n{"picks": [{"symbol": "pltr", "reason": "Earnings  beat"},' \
+           ' {"symbol": "AMD", "reason": "New chip"}]}\n```'
     assert parse_picks(text, ["PLTR", "AMD", "INTC"], 3) == [
-        {"symbol": "PLTR", "reason": "Resultados acima"}, {"symbol": "AMD", "reason": "Novo chip"}]
+        {"symbol": "PLTR", "reason": "Earnings beat"}, {"symbol": "AMD", "reason": "New chip"}]
 
 
 def test_parse_picks_ignores_symbols_outside_shortlist_and_caps_n():
@@ -98,5 +98,5 @@ def test_parse_picks_ignores_symbols_outside_shortlist_and_caps_n():
 
 
 def test_parse_picks_bad_reply_returns_empty():
-    assert parse_picks("não sei", ["AMD"], 3) == []
+    assert parse_picks("no idea", ["AMD"], 3) == []
     assert parse_picks("{not json}", ["AMD"], 3) == []

@@ -1,10 +1,10 @@
-"""Dashboard local da "empresa": corrida ao vivo, sinais, ordens e carteira vs SPY.
+"""Local dashboard for the "firm": live run, signals, orders and portfolio vs SPY.
 
-    python -m bridge.dashboard            # abre http://127.0.0.1:8787
+    python -m bridge.dashboard            # opens http://127.0.0.1:8787
     python -m bridge.dashboard --port 9000 --no-browser
 
-Só escuta em 127.0.0.1: os dados da conta não saem do teu computador.
-Lê runs/ (escrito pelo bridge.run) e a API da Alpaca paper. Só lê, nunca envia ordens.
+Listens on 127.0.0.1 only: the account data never leaves your computer.
+Reads runs/ (written by bridge.run) and the Alpaca paper API. Read-only, it never sends orders.
 """
 
 from __future__ import annotations
@@ -42,13 +42,13 @@ def read_json(path: Path):
 
 
 def live_status() -> dict:
-    """live.json, mas uma corrida "running" cujo processo já morreu (reboot, kill -9) passa a "interrupted"."""
+    """live.json, but a "running" run whose process has died (reboot, kill -9) becomes "interrupted"."""
     data = read_json(RUNS / "live.json") or {"status": "idle"}
     if data.get("status") != "running" or not run_is_dead(data):
         return data
     data.update(status="interrupted", phase="interrupted", current=None,
-                error="A corrida parou a meio: o processo já não existe (reboot da máquina ou morto à força). "
-                      "Os tickers já analisados estão guardados; retoma com: python -m bridge.run --resume")
+                error="The run stopped halfway: its process no longer exists (machine reboot or killed). "
+                      "The tickers already analysed are saved; resume with: python -m bridge.run --resume")
     for t in data.get("tickers", []):
         if t.get("status") == "running":
             t["status"] = "interrupted"
@@ -89,7 +89,7 @@ def _iso(x):
 
 
 class AccountCache:
-    """Pede à Alpaca no máximo de TTL em TTL segundos, para várias abas não gastarem o rate limit."""
+    """Asks Alpaca at most once every TTL seconds, so several tabs don't use up the rate limit."""
 
     TTL = 20
 
@@ -104,7 +104,7 @@ class AccountCache:
             if refresh or self._data is None or time.time() - self._at > self.TTL:
                 try:
                     self._data = self._fetch()
-                except SystemExit as exc:  # faltam chaves
+                except SystemExit as exc:  # missing keys
                     self._data = {"error": str(exc)}
                 except Exception as exc:
                     self._data = {"error": f"{type(exc).__name__}: {exc}"}
@@ -134,7 +134,7 @@ class AccountCache:
         history = [
             {"t": trading_day(datetime.fromtimestamp(ts, UTC)), "equity": eq}
             for ts, eq in zip(hist.timestamp or [], hist.equity or [], strict=False)
-            if eq  # contas novas trazem zeros antes do primeiro depósito
+            if eq  # new accounts have zeros before the first deposit
         ]
         spy, benchmark = [], []
         if history:
@@ -142,7 +142,7 @@ class AccountCache:
             bars = d.get_stock_bars(StockBarsRequest(symbol_or_symbols="SPY", timeframe=TimeFrame.Day,
                                                      start=start, feed=DataFeed.IEX))
             spy = [{"t": b.timestamp.date().isoformat(), "c": b.close} for b in bars.data.get("SPY", [])]
-            # Todas as execuções desde o início do histórico, para saber quanto estava investido em cada dia.
+            # Every fill since the start of the history, to know how much was invested each day.
             fills, after = [], start
             while True:
                 page = t.get_orders(filter=GetOrdersRequest(status=QueryOrderStatus.CLOSED, limit=500,
@@ -187,7 +187,7 @@ ACCOUNT = AccountCache()
 class Handler(BaseHTTPRequestHandler):
     server_version = "trade-dashboard"
 
-    def log_message(self, *args):  # silencioso: o dashboard faz polling
+    def log_message(self, *args):  # quiet: the dashboard polls
         pass
 
     def _send(self, status: int, body: bytes, ctype: str) -> None:
@@ -233,7 +233,7 @@ def main(argv=None) -> None:
     RUNS.mkdir(exist_ok=True)
     server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     url = f"http://127.0.0.1:{args.port}"
-    print(f"Dashboard em {url}  (Ctrl+C para parar)")
+    print(f"Dashboard at {url}  (Ctrl+C to stop)")
     if not args.no_browser:
         threading.Timer(0.5, webbrowser.open, args=(url,)).start()
     try:

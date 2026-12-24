@@ -1,30 +1,30 @@
-# Tickers que a "empresa" analisa em cada corrida. Cada ticker = uma corrida
-# completa dos agentes (dezenas de chamadas LLM), por isso começa com poucos.
+# Tickers the "firm" analyses on each run. Each ticker = one full agent
+# run (dozens of LLM calls), so start with a few.
 watchlist = ["NVDA", "AAPL", "MSFT", "AMZN", "GOOGL"]
 
-# Analistas: market, social, news, fundamentals
+# Analysts: market, social, news, fundamentals
 analysts = ["market", "social", "news", "fundamentals"]
 
 [risk]
-max_position_pct = 0.05     # máximo por ticker (5% do equity = $250 com $5k)
-max_invested_pct = 0.60     # exposição total máxima (60% do equity)
-cash_buffer_pct = 0.05      # caixa que nunca se gasta
-min_trade_usd = 50          # ajustes menores que isto são ignorados
-overweight_fraction = 0.5   # Overweight -> pelo menos 50% do máximo por ticker
-underweight_keep = 0.5      # Underweight -> fica com 50% da posição
+max_position_pct = 0.05     # cap per ticker (5% of equity = $250 with $5k)
+max_invested_pct = 0.60     # max total exposure (60% of equity)
+cash_buffer_pct = 0.05      # cash that is never spent
+min_trade_usd = 50          # adjustments smaller than this are ignored
+overweight_fraction = 0.5   # Overweight -> at least 50% of the per-ticker cap
+underweight_keep = 0.5      # Underweight -> keeps 50% of the position
 
-# Scout: junta à watchlist os N tickers mais "em tendência" do dia (Alpaca screener + notícias).
-# As posições abertas entram sempre na análise, com ou sem scout. Desliga numa corrida com --no-scout.
+# Scout: adds the day's N most "trending" tickers to the watchlist (Alpaca screener + news).
+# Open positions are always analysed, with or without the scout. Turn it off for one run with --no-scout.
 [scout]
 enabled = true
-top_n = 3                   # quantos tickers acrescenta
-min_price = 5.0             # USD; tira penny stocks
-min_market_cap_b = 10.0     # capitalização mínima, mil milhões de USD
-shortlist = 10              # candidatos filtrados que vão ao LLM para escolher os top_n
-use_llm = true              # false: escolhe só pela pontuação (0 chamadas LLM)
+top_n = 3                   # how many tickers it adds
+min_price = 5.0             # USD; drops penny stocks
+min_market_cap_b = 10.0     # minimum market cap, billions of USD
+shortlist = 10              # filtered candidates sent to the LLM to pick the top_n
+use_llm = true              # false: picks by score only (0 LLM calls)
 
-# Opcional: substitui chaves do DEFAULT_CONFIG do TradingAgents.
-# O fornecedor e os modelos LLM definem-se no .env (TRADINGAGENTS_*).
+# Optional: overrides keys of the TradingAgents DEFAULT_CONFIG.
+# The LLM provider and models are set in .env (TRADINGAGENTS_*).
 [tradingagents]
 max_debate_rounds = 1
 max_risk_discuss_rounds = 1
