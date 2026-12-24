@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>trade: explainer video</title>
+<script src="assets/gsap.min.js"></script>
+<script src="assets/timing.js"></script>
+<style>
+:root {
+  --page: #f9f9f7; --surface: #ffffff; --surface-2: #f0efea; --ink: #0b0b0b; --ink-2: #52514e; --muted: #75736e;
+  --line: #d9d7cf; --blue: #2a78d6; --blue-dark: #256abf; --blue-soft: #e4eefb; --orange: #eb6834; --orange-soft: #fdebe3;
+  --red: #c93a3a; --red-soft: #f0a09f; --sky: #86b6ef; --good: #0b7d0b;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--page); }
+#root { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: var(--page); color: var(--ink);
+  font-family: "Segoe UI", system-ui, sans-serif; }
+.scene { position: absolute; inset: 0; visibility: hidden; }
+.abs { position: absolute; }
+h2 { position: absolute; left: 120px; top: 84px; font-size: 54px; font-weight: 650; letter-spacing: -0.02em; line-height: 1.15; }
+.card { position: absolute; background: var(--surface); border: 2px solid var(--line); border-radius: 20px; }
+.chip { display: flex; align-items: center; justify-content: center; font-weight: 650; font-size: 34px; height: 76px; width: 176px;
+  background: var(--surface); border: 2px solid var(--line); border-radius: 14px; }
+.chip.blue { border-color: var(--blue); } .chip.orange { border-color: var(--orange); } .chip.gray { border-color: var(--muted); }
+.note { font-size: 26px; color: var(--ink-2); line-height: 1.35; }
+.rating { display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; font-weight: 650; }
+#badge { position: absolute; right: 120px; top: 92px; height: 52px; padding: 0 22px; display: flex; align-items: center; gap: 12px;
+  border: 2px solid var(--ink); border-radius: 26px; font-size: 24px; font-weight: 650; background: var(--page); visibility: hidden; z-index: 5; }
+#badge i { width: 14px; height: 14px; border-radius: 50%; background: var(--orange); }
+#subs { position: absolute; left: 0; right: 0; bottom: 44px; height: 108px; z-index: 6; }
+#subs p { position: absolute; left: 260px; right: 260px; bottom: 0; text-align: center; font-size: 38px; line-height: 1.35; font-weight: 500;
+  text-wrap: balance; visibility: hidden; }
+
+/* 1 */
+.desk { width: 390px; height: 210px; display: flex; flex-direction: column; justify-content: space-between; padding: 28px 30px; }
+.desk svg { width: 60px; height: 60px; stroke: var(--muted); fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.desk b { font-size: 34px; font-weight: 650; color: var(--muted); }
+/* 2 */
+.block { padding: 40px 42px; }
+.block strong { display: block; font-size: 46px; letter-spacing: -0.015em; line-height: 1.15; }
+/* 4 */
+.analyst { width: 390px; height: 200px; padding: 32px; }
+.analyst b { font-size: 36px; } .analyst p { margin-top: 12px; }
+.bubble { width: 800px; height: 236px; padding: 30px 36px; }
+.bubble b { font-size: 30px; } .bubble p { margin-top: 12px; font-size: 34px; line-height: 1.32; }
+.scale { display: flex; gap: 14px; }
+.scale span { width: 126px; height: 60px; font-size: 20px; }
+/* 5 */
+.track { position: relative; height: 34px; border-radius: 17px; background: var(--surface-2); overflow: hidden; }
+.track i { position: absolute; inset: 0; background: var(--blue); transform-origin: 0 50%; }
+/* 6 */
+.shot { overflow: hidden; border-radius: 22px; box-shadow: 0 0 0 2px var(--line); background: #fcfcfb; }
+.shot img { display: block; width: calc(100% + 8px); margin: -4px 0 0 -4px; }  /* hides the card's own border */
+/* 7 */
+.step { width: 250px; height: 120px; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 29px; font-weight: 650; line-height: 1.2; }
+.repo { font-size: 50px; font-weight: 650; letter-spacing: -0.015em; }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="root" data-start="0" data-duration="97" data-width="1920" data-height="1080" data-fps="30">
+  <audio id="voice" src="assets/voice.wav" data-start="0" data-duration="97" data-volume="1"></audio>
+
+  <!-- 1. The hook -->
+  <section class="scene" id="s1">
+    <div class="card desk abs" style="left:120px;top:190px"><svg viewBox="0 0 24 24"><path d="M3 17l5-6 4 4 8-10M15 5h5v5"/></svg><b>Market</b></div>
+    <div class="card desk abs" style="left:550px;top:190px"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H10l-5 4v-4H4z"/></svg><b>Sentiment</b></div>
+    <div class="card desk abs" style="left:980px;top:190px"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM8 9h8M8 12h8M8 15h5"/></svg><b>News</b></div>
+    <div class="card desk abs" style="left:1410px;top:190px"><svg viewBox="0 0 24 24"><path d="M5 20V11M10 20V6M15 20v-7M20 20V4"/></svg><b>Fundamentals</b></div>
+    <div class="card desk abs" style="left:335px;top:440px"><svg viewBox="0 0 24 24"><path d="M7 7l-4 5 4 5M17 7l4 5-4 5M3 12h18"/></svg><b>Bull vs Bear</b></div>
+    <div class="card desk abs" style="left:765px;top:440px"><svg viewBox="0 0 24 24"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg><b>Trader</b></div>
+    <div class="card desk abs" style="left:1195px;top:440px"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/></svg><b>Risk team</b></div>
+    <div class="abs" id="title" style="left:0;right:0;top:716px;text-align:center">
+      <div style="font-size:116px;font-weight:700;letter-spacing:-0.04em;line-height:1">trade</div>
+      <div style="font-size:34px;color:var(--ink-2);margin-top:14px">A firm of AI agents, on a paper account</div>
+    </div>
+  </section>
+
+  <!-- 2. What it is -->
+  <section class="scene" id="s2">
+    <h2>Two pieces, one bridge</h2>
+    <div class="card block abs" id="ta" style="left:120px;top:270px;width:540px;height:400px">
+      <strong>TradingAgents</strong>
+      <p class="note" style="margin-top:14px">by Tauric Research<br>Open source</p>
+      <p class="note" style="margin-top:44px;color:var(--ink)">Analysts, researchers,<br>trader and risk team</p>
+    </div>
+    <div class="abs" id="tacredit" style="left:120px;top:696px;width:760px;font-size:28px;line-height:1.4"><span style="color:var(--ink-2)">Original project:</span><br><b>github.com/TauricResearch/TradingAgents</b></div>
+    <div class="card block abs" id="bridge" style="left:800px;top:370px;width:320px;height:200px;background:var(--blue-dark);border-color:var(--blue-dark);color:#fff;text-align:center;padding:44px 20px">
+      <strong>trade</strong><p style="font-size:28px;margin-top:10px">this repo</p></div>
+    <div class="card block abs" id="alpaca" style="left:1260px;top:270px;width:540px;height:400px">
+      <strong>Alpaca</strong>
+      <p class="note" style="margin-top:14px">Brokerage, through its API<br><b style="color:var(--ink)">Paper account</b></p>
+      <p style="margin-top:44px;font-size:30px;line-height:1.55"><span id="real">Real market prices</span><br><span id="sim">Simulated money</span></p>
+    </div>
+    <svg class="abs" id="wires" style="left:0;top:0" width="1920" height="1080" fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+      <path class="wire" d="M676 470H784" stroke="#2a78d6"/><path class="tip" d="M768 456l16 14-16 14" stroke="#2a78d6"/>
+      <path class="wire2" d="M1244 430H1136" stroke="#75736e"/><path class="tip2" d="M1152 416l-16 14 16 14" stroke="#75736e"/>
+      <path class="wire3" d="M1136 510H1244" stroke="#eb6834"/><path class="tip3" d="M1228 496l16 14-16 14" stroke="#eb6834"/>
+    </svg>
+    <div class="abs note" id="lblin" style="left:1000px;top:308px;width:240px;text-align:right">Cash and<br>positions</div>
+    <div class="abs note" id="lblout" style="left:1130px;top:532px;width:120px;text-align:center">Orders</div>
+    <div class="abs note" id="lblr" style="left:668px;top:398px;width:124px;text-align:center">Ratings</div>
+  </section>
+
+  <!-- 3. Choosing the stocks -->
+  <section class="scene" id="s3">
+    <h2>What gets analysed</h2>
+    <div id="groups"></div>
+    <div class="abs note" id="listnote" style="left:120px;top:800px;width:1680px;text-align:center;font-size:32px"></div>
+  </section>
+
+  <!-- 4. The analysis -->
+  <section class="scene" id="s4">
+    <h2>One stock, one full debate</h2>
+    <div class="chip blue abs" id="mu" style="left:810px;top:196px;width:300px">MU (Micron)</div>
+    <div class="card analyst abs" style="left:120px;top:400px"><b>Market</b><p class="note">Price history, MACD, RSI</p></div>
+    <div class="card analyst abs" style="left:550px;top:400px"><b>Sentiment</b><p class="note">StockTwits and Reddit</p></div>
+    <div class="card analyst abs" style="left:980px;top:400px"><b>News</b><p class="note">Company headlines and the wider economy</p></div>
+    <div class="card analyst abs" style="left:1410px;top:400px"><b>Fundamentals</b><p class="note">Company filings and accounts</p></div>
+
+    <div class="card bubble abs" id="bull" style="left:120px;top:296px;border-color:var(--blue)"><b style="color:var(--blue-dark)">Bull</b><p>“The buy case is not only solid, it is being undervalued by the market in this correction.”</p></div>
+    <div class="card bubble abs" id="bear" style="left:1000px;top:296px;border-color:var(--red)"><b style="color:var(--red)">Bear</b><p>“It is at the peak of a cycle. In the memory industry, the peak is always followed by the fall.”</p></div>
+    <div class="abs note" id="quote" style="left:120px;top:546px;width:1680px;text-align:center;font-size:24px">Real lines from the run of 23 December 2026, translated from Portuguese. An example, not advice.</div>
+
+    <div class="card abs" id="trader" style="left:120px;top:626px;width:400px;height:214px;padding:30px 34px"><b style="font-size:32px">Trader</b><p class="note" style="margin-top:12px;font-size:30px">Proposes: buy</p></div>
+    <div class="card abs" id="riskteam" style="left:580px;top:626px;width:400px;height:214px;padding:30px 34px"><b style="font-size:32px">Risk team</b><p class="note" style="margin-top:12px;font-size:28px">Aggressive, neutral and conservative views</p></div>
+    <div class="card abs" id="pm" style="left:1040px;top:626px;width:760px;height:214px;padding:30px 34px"><b style="font-size:32px">Portfolio manager</b>
+      <div class="scale" style="margin-top:26px">
+        <span class="rating" data-r="Buy">Buy</span><span class="rating">Overweight</span><span class="rating">Hold</span><span class="rating">Underweight</span><span class="rating">Sell</span>
+      </div></div>
+    <svg class="abs" id="flow4" style="left:0;top:0" width="1920" height="1080" fill="none" stroke="#75736e" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M534 733h32M556 722l11 11-11 11"/><path d="M994 733h32M1016 722l11 11-11 11"/></svg>
+  </section>
+
+  <!-- 5. The rules -->
+  <section class="scene" id="s5">
+    <h2>The AI has an opinion. Code decides.</h2>
+    <div class="abs" style="left:120px;top:226px;width:380px;font-size:32px;font-weight:650;color:var(--blue-dark)">Opinion: AI</div>
+    <div class="abs" id="lblcode" style="left:600px;top:226px;width:700px;font-size:32px;font-weight:650">Decision: code</div>
+    <div class="abs" id="lblalp" style="left:1420px;top:226px;width:380px;font-size:32px;font-weight:650;color:var(--orange)">Order: Alpaca</div>
+    <div class="card abs" id="gate" style="left:600px;top:286px;width:700px;height:560px;padding:38px 44px;border-color:var(--ink)">
+      <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:40px;font-family:Consolas,monospace">sizing.py</b>
+        <span class="rating" id="tested" style="height:46px;padding:0 18px;font-size:24px;background:#e5f3e5;color:var(--good)">Tested</span></div>
+      <div id="g1" style="margin-top:60px"><div style="display:flex;justify-content:space-between;font-size:30px;margin-bottom:14px"><span>Largest buy, per stock</span><b>5%</b></div><div class="track"><i id="f1"></i></div></div>
+      <div id="g2" style="margin-top:52px"><div style="display:flex;justify-content:space-between;font-size:30px;margin-bottom:14px"><span>Largest total invested</span><b>60%</b></div><div class="track"><i id="f2"></i></div></div>
+      <div id="g3" style="margin-top:62px;font-size:30px;display:flex;justify-content:space-between"><span>No clear rating</span><b style="color:var(--red)">No order</b></div>
+    </div>
+    <div class="card abs tick" id="t1" style="left:120px;top:300px;width:380px;height:130px;display:flex;align-items:center;justify-content:space-between;padding:0 30px"><b style="font-size:40px">MU</b><span class="rating" style="background:var(--blue-dark);color:#fff;height:54px;width:120px;font-size:28px">Buy</span></div>
+    <div class="card abs tick" id="t2" style="left:120px;top:690px;width:380px;height:130px;display:flex;align-items:center;justify-content:space-between;padding:0 30px"><b style="font-size:40px">MSFT</b><span class="rating" style="border:2px dashed var(--muted);color:var(--ink-2);height:54px;width:140px;font-size:26px">REVIEW</span></div>
+    <div class="card abs" id="acct" style="left:1420px;top:286px;width:380px;height:560px;padding:38px 36px;border-color:var(--orange)"><b style="font-size:40px">Alpaca</b><p class="note" style="margin-top:8px;font-size:28px">Paper account</p></div>
+    <div class="card abs" id="order" style="left:1450px;top:520px;width:320px;height:150px;padding:26px 30px;background:var(--orange-soft);border-color:var(--orange)"><b style="font-size:34px">Buy MU</b><p class="note" style="margin-top:4px;color:var(--ink)">Order accepted</p></div>
+    <svg class="abs" id="flow5" style="left:0;top:0" width="1920" height="1080" fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+      <path id="a1" d="M516 365h66M568 352l14 13-14 13" stroke="#2a78d6"/>
+      <path id="a2" d="M516 755h34M560 735v40" stroke="#c93a3a"/>
+      <path id="a3" d="M1316 595h84M1386 582l14 13-14 13" stroke="#eb6834"/></svg>
+  </section>
+
+  <!-- 6. The dashboard -->
+  <section class="scene" id="s6">
+    <h2>Everything on one dashboard</h2>
+    <div class="shot abs" id="shotrun" style="left:260px;top:216px;width:1400px;height:582px"><img src="assets/footage/run.png" alt=""></div>
+    <div class="shot abs" id="shotsig" style="left:260px;top:196px;width:1400px;height:690px"><img id="sigimg" src="assets/footage/signals.png" alt=""></div>
+    <div class="shot abs" id="shotperf" style="left:470px;top:192px;width:980px;height:640px"><img src="assets/footage/perf.png" alt=""></div>
+    <div class="abs note" id="perfnote" style="left:440px;top:852px;width:1040px;text-align:center;font-size:25px">Paper account with a few weeks of history. This is not a track record.</div>
+  </section>
+
+  <!-- 7. The close -->
+  <section class="scene" id="s7">
+    <div id="steps"></div>
+    <div class="abs" id="r1" style="left:0;right:0;top:520px;text-align:center"><div class="note" style="font-size:30px">This repo</div><div class="repo">github.com/V1torCorreia/trade</div></div>
+    <div class="abs" id="r2" style="left:0;right:0;top:690px;text-align:center"><div class="note" style="font-size:30px">Built on the original TradingAgents</div><div class="repo">github.com/TauricResearch/TradingAgents</div></div>
+    <div class="abs" id="legal" style="left:0;right:0;top:400px;text-align:center;font-size:34px;color:var(--ink-2)">Research project. Alpaca paper account only. Not financial advice.</div>
+  </section>
+
+  <div id="badge"><i></i>PAPER ACCOUNT</div>
+  <div id="subs"></div>
+</div>
+
+<script>
+const { scenes, duration } = window.TIMING;
+const tl = gsap.timeline({ paused: true, defaults: { ease: "power3.out", duration: 0.6 } });
+const $ = (q) => document.querySelector(q);
+const $$ = (q) => [...document.querySelectorAll(q)];
+// Moment inside a spoken sentence: scene and sentence count from 1, f is how far into the sentence.
+const at = (s, line, f = 0) => { const l = scenes[s - 1].lines[line - 1]; return l.start + f * (l.end - l.start); };
+const show = (el, t, from = {}, d = 0.6) =>
+  tl.fromTo(el, { autoAlpha: 0, y: 26, ...from }, { autoAlpha: 1, x: 0, y: 0, scale: 1, duration: d }, t);
+const hide = (el, t, to = {}, d = 0.35) => tl.to(el, { autoAlpha: 0, duration: d, ease: "power2.in", ...to }, t);
+const draw = (el, t, d = 0.5) => {
+  const n = el.getTotalLength() + 1;
+  tl.set(el, { strokeDasharray: n, strokeDashoffset: n }, 0);
+  tl.to(el, { strokeDashoffset: 0, duration: d, ease: "power2.inOut" }, t);
+};
+
+// Scenes and subtitles
+scenes.forEach((s, i) => {
+  const el = $(`#s${i + 1}`);
+  tl.fromTo(el, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.3, ease: "none" }, s.start);
+  if (i < scenes.length - 1) tl.to(el, { autoAlpha: 0, duration: 0.3, ease: "none" }, s.end - 0.3);
+  s.lines.forEach((l, k) => {
+    const p = document.createElement("p");
+    p.textContent = l.text;
+    $("#subs").append(p);
+    const next = s.lines[k + 1];
+    tl.set(p, { autoAlpha: 1 }, l.start - 0.05);
+    tl.set(p, { autoAlpha: 0 }, next ? next.start - 0.05 : Math.min(l.end + 0.6, s.end - 0.05));
+  });
+});
+
+// 1. Desks light up as their role is spoken
+{
+  const desks = $$("#s1 .desk");
+  desks.forEach((d, i) => tl.fromTo(d, { autoAlpha: 0, y: 30 }, { autoAlpha: 1, y: 0 }, 0.35 + i * 0.16));
+  const light = (d, t) => {
+    tl.to(d, { borderColor: "#2a78d6", backgroundColor: "#e4eefb", duration: 0.35 }, t);
+    tl.to(d.querySelector("svg"), { stroke: "#256abf", duration: 0.35 }, t);
+    tl.to(d.querySelector("b"), { color: "#0b0b0b", duration: 0.35 }, t);
+  };
+  desks.slice(0, 4).forEach((d, i) => light(d, at(1, 2) + i * 0.13));
+  light(desks[4], at(1, 2, 0.32)); light(desks[5], at(1, 2, 0.58)); light(desks[6], at(1, 2, 0.8));
+  show("#title", at(1, 3) - 0.1);
+}
+
+// 2. TradingAgents, this repo, Alpaca
+{
+  show("#s2 h2", scenes[1].start + 0.1, {}, 0.4);
+  show("#ta", scenes[1].start + 0.25, { x: -60, y: 0 });
+  show("#tacredit", at(2, 1, 0.3));
+  show("#bridge", at(2, 2), { y: 0, scale: 0.8 });
+  show("#alpaca", at(2, 2, 0.2), { x: 60, y: 0 });
+  draw($(".wire"), at(2, 2, 0.3)); show(".tip", at(2, 2, 0.36), { y: 0 }, 0.2); show("#lblr", at(2, 2, 0.34), { y: 0 });
+  draw($(".wire2"), at(2, 2, 0.42)); show(".tip2", at(2, 2, 0.48), { y: 0 }, 0.2); show("#lblin", at(2, 2, 0.46), { y: 0 });
+  draw($(".wire3"), at(2, 2, 0.5)); show(".tip3", at(2, 2, 0.56), { y: 0 }, 0.2); show("#lblout", at(2, 2, 0.54), { y: 0 });
+  show("#badge", at(2, 2, 0.5), { y: -20 });
+  tl.fromTo("#real", { autoAlpha: 0 }, { autoAlpha: 1 }, at(2, 2, 0.66));
+  tl.fromTo("#sim", { autoAlpha: 0 }, { autoAlpha: 1 }, at(2, 2, 0.84));
+}
+
+// 3. Three sources become one list. Real list of 23 December 2026.
+{
+  const groups = [
+    { name: "Mainstream", note: "Always on the list", cls: "blue", x: 120, t: scenes[2].start + 0.4, step: 0.45, syms: ["NVDA", "AAPL", "MSFT", "AMZN", "GOOGL"] },
+    { name: "Trending", note: "Up to three, if any", cls: "orange", x: 700, t: at(3, 2, 0.05), syms: ["INTC", "SNDK", "TSLA"] },
+    { name: "Already owned", note: "Never left unreviewed", cls: "gray", x: 1280, t: at(3, 3, 0.12), syms: ["AMD", "AVGO", "CRWD", "MU", "NFLX", "SPCX"] },
+  ];
+  show("#s3 h2", scenes[2].start + 0.1, {}, 0.4);
+  const merge = at(3, 3, 0.58);
+  let n = 0;
+  const total = groups.reduce((a, g) => a + g.syms.length, 0);
+  for (const g of groups) {
+    const head = document.createElement("div");
+    head.className = "abs";
+    head.style.cssText = `left:${g.x}px;top:220px;width:520px`;
+    head.innerHTML = `<div style="font-size:42px;font-weight:650">${g.name}</div><div class="note" style="margin-top:4px;font-size:28px">${g.note}</div>`;
+    $("#groups").append(head);
+    show(head, g.t - 0.15);
+    hide(head, merge - 0.1);
+    g.syms.forEach((sym, i) => {
+      const c = document.createElement("div");
+      c.className = `chip abs ${g.cls}`;
+      c.textContent = sym;
+      const x = g.x + (i % 2) * 200, y = 360 + Math.floor(i / 2) * 100;
+      c.style.left = x + "px"; c.style.top = y + "px";
+      $("#groups").append(c);
+      tl.fromTo(c, { autoAlpha: 0, scale: 0.7 }, { autoAlpha: 1, scale: 1, duration: 0.45 }, g.t + 0.12 + i * (g.step || 0.13));
+      const col = n % 7, row = Math.floor(n / 7);
+      tl.to(c, { x: 292 + col * 194 - x, y: 400 + row * 110 - y, duration: 0.8, ease: "power3.inOut" }, merge + n * 0.02);
+      n++;
+    });
+  }
+  $("#listnote").innerHTML = `<b style="color:var(--ink);font-size:40px">${total} stocks that day, all analysed</b><br><span style="font-size:26px">The real list of 23 December 2026</span>`;
+  tl.set("#listnote", { top: 680 }, 0);
+  show("#listnote", merge + 0.6);
+}
+
+// 4. Analysts, debate, trader, risk, rating
+{
+  show("#s4 h2", scenes[3].start + 0.1, {}, 0.4);
+  show("#mu", scenes[3].start + 0.35, { scale: 0.7, y: 0 });
+  $$("#s4 .analyst").forEach((a, i) => {
+    show(a, at(4, 1, 0.02) + i * 0.1);
+    tl.to(a, { borderColor: "#2a78d6", backgroundColor: "#e4eefb", duration: 0.3 }, at(4, 1, [0.38, 0.57, 0.71, 0.86][i]));
+    hide(a, at(4, 2) - 0.35, { y: -30 });
+  });
+  show("#bull", at(4, 2, 0.05), { x: -70, y: 0 });
+  show("#bear", at(4, 2, 0.4), { x: 70, y: 0 });
+  show("#quote", at(4, 2, 0.8));
+  show("#trader", at(4, 3, 0.0));
+  const [f1, f2] = $$("#flow4 path");
+  show(f1, at(4, 3, 0.2), { y: 0 }, 0.3); show("#riskteam", at(4, 3, 0.24));
+  show(f2, at(4, 3, 0.48), { y: 0 }, 0.3); show("#pm", at(4, 3, 0.52));
+  const looks = [["#256abf", "#ffffff"], ["#86b6ef", "#0b0b0b"], ["#e6e5e0", "#52514e"], ["#f0a09f", "#0b0b0b"], ["#c93a3a", "#ffffff"]];
+  $$("#pm .rating").forEach((r, i) => {
+    r.style.background = looks[i][0]; r.style.color = looks[i][1];
+    tl.fromTo(r, { autoAlpha: 0, y: 14 }, { autoAlpha: 1, y: 0, duration: 0.35 }, at(4, 3, 0.62) + i * 0.09);
+    if (i) tl.to(r, { opacity: 0.28, duration: 0.4 }, at(4, 3, 0.98));
+    else tl.to(r, { boxShadow: "0 0 0 4px #ffffff, 0 0 0 8px #0b0b0b", duration: 0.4 }, at(4, 3, 0.98));
+  });
+}
+
+// 5. The gate
+{
+  show("#s5 h2", scenes[4].start + 0.1, {}, 0.4);
+  show("#s5 > div:nth-of-type(1)", at(5, 1)); show("#t1", at(5, 1, 0.1), { x: -50, y: 0 });
+  show("#lblcode", at(5, 2) - 0.15); show("#gate", at(5, 2) - 0.1);
+  show("#tested", at(5, 2, 0.35), { y: 0, scale: 0.8 });
+  show("#a1", at(5, 2, 0.6), { y: 0 }, 0.3);
+  tl.fromTo("#g1", { autoAlpha: 0 }, { autoAlpha: 1 }, at(5, 3)); tl.fromTo("#g2", { autoAlpha: 0 }, { autoAlpha: 1 }, at(5, 3, 0.55));
+  tl.fromTo("#f1", { scaleX: 0 }, { scaleX: 0.05, duration: 0.9, ease: "power2.out" }, at(5, 3, 0.28));
+  tl.fromTo("#f2", { scaleX: 0 }, { scaleX: 0.6, duration: 1.0, ease: "power2.out" }, at(5, 3, 0.75));
+  show("#t2", at(5, 4) - 0.1, { x: -50, y: 0 });
+  show("#a2", at(5, 5) - 0.15, { y: 0 }, 0.25);
+  tl.fromTo("#g3", { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.3 }, at(5, 5) - 0.05);
+  tl.to("#t2", { opacity: 0.45, duration: 0.4 }, at(5, 5, 0.6));
+  show("#lblalp", at(5, 6) - 0.1); show("#acct", at(5, 6), { x: 50, y: 0 });
+  show("#a3", at(5, 6, 0.2), { y: 0 }, 0.3);
+  show("#order", at(5, 6, 0.4), { x: -160, y: 0 }, 0.7);
+}
+
+// 6. Real dashboard
+{
+  show("#s6 h2", scenes[5].start + 0.1, {}, 0.4);
+  const t2 = at(6, 1, 0.52), t3 = at(6, 2);
+  show("#shotrun", scenes[5].start + 0.3, { y: 40 });
+  hide("#shotrun", t2 - 0.3);
+  show("#shotsig", t2, { y: 40 });
+  tl.fromTo("#sigimg", { y: 0 }, { y: -260, duration: t3 - t2 - 0.9, ease: "sine.inOut" }, t2 + 0.6);
+  hide("#shotsig", t3 - 0.3);
+  show("#shotperf", t3, { y: 40 });
+  show("#perfnote", at(6, 2, 0.12));
+}
+
+// 7. The close
+{
+  const names = ["Stocks", "Analysts", "Debate", "Rating", "Rules in code", "Alpaca paper"];
+  names.forEach((name, i) => {
+    const d = document.createElement("div");
+    d.className = "card step";
+    d.textContent = name;
+    d.style.left = 120 + i * 286 + "px"; d.style.top = "230px";
+    if (i === 4) Object.assign(d.style, { background: "#0b0b0b", color: "#fff", borderColor: "#0b0b0b" });
+    if (i === 5) Object.assign(d.style, { borderColor: "#eb6834" });
+    $("#steps").append(d);
+    show(d, scenes[6].start + 0.15 + i * 0.1);
+  });
+    show("#legal", at(7, 1, 0.1));
+  show("#r1", at(7, 2, 0.42)); show("#r2", at(7, 2, 0.64));
+}
+tl.to({}, { duration: 0.01 }, duration - 0.01);
+window.__timelines = window.__timelines || {};
+window.__timelines["root"] = tl;
+</script>
+</body>
+</html>
