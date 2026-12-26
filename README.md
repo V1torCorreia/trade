@@ -10,6 +10,7 @@ watchlist ─► TradingAgents (analysts → bull/bear debate → trader → ris
           ─► bridge/sizing.py (fixed risk rules, in code)
           ─► Alpaca paper (market orders, valid for the day)
 ```
+![alt text](image.png)
 
 ## Installation
 
