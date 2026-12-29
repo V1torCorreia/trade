@@ -21,6 +21,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+from bridge import attribution
 from bridge.model_health import fetch_catalogue, free_tool_models
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -50,7 +51,8 @@ def probe(api: str, model: str, key: str) -> tuple[bool, str]:
     body = json.dumps({"model": model, "max_tokens": 300, "tools": [TOOL],
                        "messages": [{"role": "user", "content": "What is NVDA trading at? Use the tool."}]}).encode()
     req = urllib.request.Request(f"{api}/chat/completions", data=body,
-                                 headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
+                                 headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json",
+                                          **attribution.headers(api)})
     try:
         with urllib.request.urlopen(req, timeout=60) as resp:
             msg = json.load(resp)["choices"][0]["message"]

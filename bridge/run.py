@@ -31,7 +31,7 @@ from dotenv import load_dotenv
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
 
-from bridge import fallback, model_health  # noqa: E402
+from bridge import attribution, fallback, model_health  # noqa: E402
 from bridge.broker import PaperBroker  # noqa: E402
 from bridge.companies import same_company  # noqa: E402
 from bridge.live import LiveStatus, live_graph_class  # noqa: E402
@@ -42,6 +42,7 @@ from bridge.throttle import install as install_llm_throttle  # noqa: E402
 
 install_llm_throttle()
 fallback.install()
+attribution.install()
 
 ANALYSTS = ("market", "social", "news", "fundamentals")
 RUNS = ROOT / "runs"

@@ -1,0 +1,64 @@
+"""Identifies the bot to OpenRouter, so its log shows a name in the App column instead of "Unknown".
+
+OpenRouter identifies an app by the HTTP-Referer header (its unique URL); a localhost URL also needs the title.
+The URL is the local dashboard's, so nothing about the owner is sent. "hidden" asks OpenRouter to keep the app
+out of its public rankings (it only counts on the app's first request).
+
+Only applies to requests to OpenRouter.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from bridge.fallback import OPENROUTER_HOST
+
+HEADERS = {
+    "HTTP-Referer": "http://localhost:4055",
+    "X-OpenRouter-Title": "Trade bot",
+    "X-OpenRouter-App-Visibility": "hidden",
+}
+
+_installed = False
+
+
+def headers(base_url: str | None) -> dict[str, str]:
+    return dict(HEADERS) if OPENROUTER_HOST in (base_url or "") else {}
+
+
+def attach(llm: Any) -> bool:
+    """Adds the headers to a ChatOpenAI that talks to OpenRouter; returns whether it did."""
+    extra = headers(getattr(llm, "openai_api_base", None))
+    if not extra:
+        return False
+    # The HTTP client already exists, so default_headers would come too late; extra_headers goes with each request.
+    kwargs = llm.model_kwargs or {}
+    llm.model_kwargs = {**kwargs, "extra_headers": {**extra, **(kwargs.get("extra_headers") or {})}}
+    return True
+
+
+def install() -> None:
+    """Every model created from now on (quick, deep, scout) identifies itself."""
+    global _installed
+    if _installed:
+        return
+
+    from tradingagents.llm_clients import factory
+
+    original = factory.create_llm_client
+
+    def create_llm_client(*args, **kwargs):
+        client = original(*args, **kwargs)
+        get_llm = client.get_llm
+
+        def get_llm_with_attribution():
+            llm = get_llm()
+            attach(llm)
+            return llm
+
+        client.get_llm = get_llm_with_attribution
+        return client
+
+    # As in throttle: create_tier_client (graph and scout) calls the factory module's create_llm_client.
+    factory.create_llm_client = create_llm_client
+    _installed = True

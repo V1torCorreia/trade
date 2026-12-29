@@ -102,6 +102,9 @@ At start-up, the run checks OpenRouter's catalogue that the `.env` models (tiers
 exist. A missing ID would make OpenRouter reject every request (400), so it leaves the run: a missing
 reserve leaves the list, and a missing tier model is replaced by the first valid reserve.
 
+In OpenRouter's log, the bot's requests show up as `Trade bot` in the App column (headers in
+`bridge/attribution.py`).
+
 ### Phone alerts (ntfy)
 
 With `NTFY_TOPIC` in `.env` (install the [ntfy](https://ntfy.sh) app and subscribe to the same topic), the run alerts when:
