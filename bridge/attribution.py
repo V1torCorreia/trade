@@ -1,7 +1,8 @@
 """Identifies the bot to OpenRouter, so its log shows a name in the App column instead of "Unknown".
 
 OpenRouter identifies an app by the HTTP-Referer header (its unique URL); a localhost URL also needs the title.
-The URL is the local dashboard's, so nothing about the owner is sent. "hidden" asks OpenRouter to keep the app
+The URL is a made-up .localhost name (reserved, never a real site), so nothing about the owner is sent; plain
+localhost:4055 showed up in the log as the URL instead of the title. "hidden" asks OpenRouter to keep the app
 out of its public rankings (it only counts on the app's first request).
 
 Only applies to requests to OpenRouter.
@@ -14,8 +15,8 @@ from typing import Any
 from bridge.fallback import OPENROUTER_HOST
 
 HEADERS = {
-    "HTTP-Referer": "http://localhost:4055",
-    "X-OpenRouter-Title": "Trade bot",
+    "HTTP-Referer": "http://tradeagents.localhost:4055",
+    "X-OpenRouter-Title": "TradeAgents",
     "X-OpenRouter-App-Visibility": "hidden",
 }
 
