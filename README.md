@@ -103,7 +103,8 @@ exist. A missing ID would make OpenRouter reject every request (400), so it leav
 reserve leaves the list, and a missing tier model is replaced by the first valid reserve.
 
 In OpenRouter's log, the bot's requests show up as `TradeAgents` in the App column (headers in
-`bridge/attribution.py`).
+`bridge/attribution.py`). To try to get the icon there too, set `OPENROUTER_APP_URL` in `.env` to the
+dashboard's public URL and leave `/favicon.ico` without a password, as in `deploy/Caddyfile.example`.
 
 ### Phone alerts (ntfy)
 

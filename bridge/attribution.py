@@ -5,11 +5,15 @@ The URL is a made-up .localhost name (reserved, never a real site), so nothing a
 localhost:4055 showed up in the log as the URL instead of the title. "hidden" asks OpenRouter to keep the app
 out of its public rankings (it only counts on the app's first request).
 
+OPENROUTER_APP_URL in .env replaces the URL. An icon needs a public one (the dashboard's domain): OpenRouter doesn't
+document where icons come from, but the site's /favicon.ico is the likely source.
+
 Only applies to requests to OpenRouter.
 """
 
 from __future__ import annotations
 
+import os
 from typing import Any
 
 from bridge.fallback import OPENROUTER_HOST
@@ -24,7 +28,10 @@ _installed = False
 
 
 def headers(base_url: str | None) -> dict[str, str]:
-    return dict(HEADERS) if OPENROUTER_HOST in (base_url or "") else {}
+    if OPENROUTER_HOST not in (base_url or ""):
+        return {}
+    url = os.environ.get("OPENROUTER_APP_URL", "").strip()
+    return {**HEADERS, "HTTP-Referer": url} if url else dict(HEADERS)
 
 
 def attach(llm: Any) -> bool:

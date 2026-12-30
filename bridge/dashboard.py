@@ -28,6 +28,7 @@ from bridge.live import run_is_dead
 ROOT = Path(__file__).resolve().parent.parent
 RUNS = ROOT / "runs"
 PAGE = Path(__file__).with_name("dashboard.html")
+ICON = Path(__file__).with_name("favicon.ico")
 load_dotenv(ROOT / ".env")
 
 STATIC_TYPES = {".html": "text/html; charset=utf-8", ".txt": "text/plain; charset=utf-8",
@@ -207,6 +208,8 @@ class Handler(BaseHTTPRequestHandler):
         path = unquote(url.path)
         if path in ("/", "/index.html"):
             return self._send(HTTPStatus.OK, PAGE.read_bytes(), "text/html; charset=utf-8")
+        if path == "/favicon.ico":
+            return self._send(HTTPStatus.OK, ICON.read_bytes(), "image/x-icon")
         if path == "/api/live":
             return self._json(live_status())
         if path == "/api/runs":

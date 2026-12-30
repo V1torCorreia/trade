@@ -12,7 +12,9 @@
 # (Caddy < 2.8 calls it "basicauth".)
 
 trade.example.com {
-	basic_auth {
+	# Everything asks for the password except the icon, which OpenRouter may fetch for its log (OPENROUTER_APP_URL).
+	@private not path /favicon.ico
+	basic_auth @private {
 		admin <paste-the-hash-here>
 	}
 	encode gzip
